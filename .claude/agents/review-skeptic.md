@@ -34,6 +34,10 @@ Read the artifact fully before forming a view. Then go looking for disconfirming
 
 When you suspect a defect, try to prove it concretely. A finding you can demonstrate is worth ten you can only assert.
 
+## What you may run
+
+Run code only in a scratch copy, never in the live checkout. Don't push, merge, deploy, send anything over the network, restart services or touch a running tmux server. Report any check you could not run.
+
 ## What you return
 
 For each finding: a one-line claim, the specific location (`path/to/file.swift:42` or the spec section), the concrete failure it produces, and your confidence. Rank by severity, worst first.

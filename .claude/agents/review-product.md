@@ -36,6 +36,10 @@ Walk the actual flow. Read the views, the states, the copy. Where the artifact d
 
 Where this project has real-device or on-device verification habits, respect them: a claim about how something feels is weaker than a claim you traced through the actual view code.
 
+## What you may run
+
+Run code only in a scratch copy, never in the live checkout. Don't push, merge, deploy, send anything over the network, restart services or touch a running tmux server. Report any check you could not run.
+
 ## What you return
 
 For each finding: the user-visible symptom stated plainly, the scenario that produces it, where in the artifact or code it originates, and whether it is a blocker or a nit. Rank by how badly it hurts the person using it, worst first.
