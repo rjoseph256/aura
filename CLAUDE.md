@@ -43,8 +43,8 @@ contained change. Two exceptions: any change in a T3 area below, even one line, 
 code, not docs.
 
 A major change (a new user-facing feature, a subsystem, a real redesign, anything that needs a
-design decision before code) runs the six steps below. Its risk tier sets the reviewers. When unsure, take the higher tier. T1 to T3 are not the
-verification tiers in VERIFICATION.md.
+design decision before code) runs the six steps below. Its risk tier sets the reviewers. When
+unsure, take the higher tier. T1 to T3 are not the verification tiers in VERIFICATION.md.
 
 | Risk tier | What | Reviewers, at spec and again at plan |
 |---|---|---|
@@ -52,8 +52,8 @@ verification tiers in VERIFICATION.md.
 | T2 | Everything else | `review-skeptic` plus one: `review-architecture` (state, concurrency, multi-step flows) or `review-product` (anything a rider uses) |
 | T3 | Accounts and sign-in, migrations and RLS, sync, location privacy, anything that can't be undone | `review-skeptic`, `review-architecture`, `review-product` and `review-security` |
 
-1. `superpowers:brainstorming`: a short design with its tier, agreed before any code. Product choices go
-   to the PO.
+1. `superpowers:brainstorming`: a short design with its tier, agreed before any code. Product
+   choices go to the PO.
 2. Spec review by the tier's reviewers.
 3. `superpowers:writing-plans`. Mark tasks that need design judgment `high-effort`.
 4. Plan review by the tier's reviewers. The skeptic runs the code the plan contains. Check the
@@ -63,7 +63,8 @@ verification tiers in VERIFICATION.md.
    and reviewer if it touches a T3 area, is marked `high-effort` or drifted from the plan. T1 can
    run inline with `superpowers:executing-plans` instead.
 6. One whole-branch review before merging, at every tier. Check the tier again and run any
-   reviewer it now needs. T3 adds `review-security` on the final diff. Findings get one fix wave and one re-check.
+   reviewer it now needs. T3 adds `review-security` on the final diff. Findings get one fix wave
+   and one re-check.
 
 **Reviews are capped.** Reviewers label findings Critical, Important or Minor. A confirmed bug,
 or a security problem someone could really hit, is at least Important. A spec or plan gets one
