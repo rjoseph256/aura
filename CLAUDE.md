@@ -48,6 +48,10 @@ design decision before code:
 5. `superpowers:subagent-driven-development`, fresh implementer plus reviewer per task.
 6. One whole-branch review on the most capable model before finishing.
 
+If your own `~/.claude/CLAUDE.md` defines risk tiers, a review cap and task batching for
+this pipeline, those decide the reviewer count, rounds and batching. The counts in this
+section, including one fresh implementer per task, are for anyone without them.
+
 Scale reviewer count to risk, 2 for something contained and 3 or more for anything
 load-bearing or hard to reverse, but never drop to zero on major work. The gates are the
 part that gets skipped under time pressure and the part that has repeatedly caught defects

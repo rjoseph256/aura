@@ -40,6 +40,10 @@ Run things. `git log`, `git diff`, the test suite, a targeted grep for other cal
 
 Pay attention to the failure modes this codebase has already hit; repeat offenders are cheap to find and expensive to miss.
 
+## What you may run
+
+Run code only in a scratch copy, never in the live checkout. Don't push, merge, deploy, send anything over the network, restart services or touch a running tmux server. Report any check you could not run.
+
 ## What you return
 
 For each finding: the bad state or failure mode, the concrete sequence that reaches it, the location that permits it, and what it costs when it happens. Rank by blast radius, worst first.
