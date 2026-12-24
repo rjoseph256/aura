@@ -34,45 +34,62 @@ These override default agent behavior on purpose. They exist because each one ha
 something that the default flow shipped. They apply to every session in this repo, on
 anyone's machine.
 
-**Major feature work runs the full pipeline, including the review gates.** Any new
-user-facing feature, subsystem, or non-trivial redesign, meaning anything that warrants a
-design decision before code:
+**Match the process to the risk.** Small fixes, docs, tests, mechanical edits and plain
+debugging need no spec, plan or reviewers: the task gate, CI and the
+[docs/VERIFICATION.md](docs/VERIFICATION.md) tier are enough. Use
+`superpowers:systematic-debugging` for a bug and `superpowers:test-driven-development` for a
+contained change. Two exceptions: any change in a T3 area below, even one line, gets
+`review-security` on its diff, and prompts, rules, skills, agent files and runbooks count as
+code, not docs.
 
-1. `superpowers:brainstorming` to settle intent, then get explicit approval on the design.
-2. **Adversarial spec review.** Dispatch 2 to 3 independent reviewer subagents with
-   *different* lenses (`review-skeptic`, `review-product`, `review-architecture`), each told
-   to refute the spec rather than agree with it. Reconcile before planning.
-3. `superpowers:writing-plans` for a bite-sized TDD plan.
-4. **Adversarial plan review.** 2 or more independent reviewers, refuting stance, against
-   the plan. Fix before executing.
-5. `superpowers:subagent-driven-development`, fresh implementer plus reviewer per task.
-6. One whole-branch review on the most capable model before finishing.
+A major change (a new user-facing feature, a subsystem, a real redesign, anything that needs a
+design decision before code) runs the six steps below. Its risk tier sets the reviewers. When
+unsure, take the higher tier. T1 to T3 are not the verification tiers in VERIFICATION.md.
 
-If your own `~/.claude/CLAUDE.md` defines risk tiers, a review cap and task batching for
-this pipeline, those decide the reviewer count, rounds and batching. The counts in this
-section, including one fresh implementer per task, are for anyone without them.
+| Risk tier | What | Reviewers, at spec and again at plan |
+|---|---|---|
+| T1 | Under about 200 changed lines, nothing from T3 | `review-skeptic` |
+| T2 | Everything else | `review-skeptic` plus one: `review-architecture` (state, concurrency, multi-step flows) or `review-product` (anything a rider uses) |
+| T3 | Accounts and sign-in, migrations and RLS, sync, location privacy, anything that can't be undone | `review-skeptic`, `review-architecture`, `review-product` and `review-security` |
 
-Scale reviewer count to risk, 2 for something contained and 3 or more for anything
-load-bearing or hard to reverse, but never drop to zero on major work. The gates are the
-part that gets skipped under time pressure and the part that has repeatedly caught defects
-green tests and single-pass review missed. ROH-7 was killed at a spec review before any code
-was written; the group-rides SP3 whole-branch review caught three production-dead criticals
-that unit tests passed.
+1. `superpowers:brainstorming`: a short design with its tier, agreed before any code. Product
+   choices go to the PO.
+2. Spec review by the tier's reviewers.
+3. `superpowers:writing-plans`. Mark tasks that need design judgment `high-effort`.
+4. Plan review by the tier's reviewers. The skeptic runs the code the plan contains. Check the
+   tier still fits.
+5. `superpowers:subagent-driven-development` in batches: one implementer takes 3 to 5 adjacent
+   tasks, then one reviewer checks the batch against the plan. A task gets its own implementer
+   and reviewer if it touches a T3 area, is marked `high-effort` or drifted from the plan. T1 can
+   run inline with `superpowers:executing-plans` instead.
+6. One whole-branch review before merging, at every tier. Check the tier again and run any
+   reviewer it now needs. T3 adds `review-security` on the final diff. Findings get one fix wave
+   and one re-check.
 
-Reviewers must be independent (fresh subagents, no shared context) and given distinct lenses
-so they do not converge on one blind spot. Dispatch **reviewers** as agent types that have no
-Agent tool, so grandchild subagents are structurally impossible rather than merely
-discouraged. That rule is scoped to reviewers (and builds, via the builder agent) — it is
-NOT a reason to avoid implementer subagents: step 5's fresh implementer per task is the
-norm here and write-capable types necessarily carry the Agent tool. Manage that instead of
-avoiding it: give implementers the full task text (nothing left to go exploring for), tell
-them the orchestrator owns all builds and reviews, and have them run tests/lint themselves
-rather than delegating. A session that reads the reviewer rule as "implement everything
-inline" is misreading it.
+**Reviews are capped.** Reviewers label findings Critical, Important or Minor. A confirmed bug,
+or a security problem someone could really hit, is at least Important. A spec or plan gets one
+round, then at most one re-check by the skeptic (plus `review-security` on T3), covering only the
+open findings and what changed.
+Code gets at most two fix rounds per batch. Minor findings never start a round; put them on a
+follow-up list. When a cap runs out, fix what is left, cut it or accept it, write the reason in
+the PR, and carry on. Fix confirmed bugs rather than accepting them. Ask the PO instead when the
+finding is Critical, the work is T3, it is a security problem someone could really hit, or
+settling it is a product choice or a redesign.
 
-Not for one-line fixes, mechanical edits, or pure debugging. Those go straight to the
-relevant skill: `superpowers:systematic-debugging` for a bug,
-`superpowers:test-driven-development` for a contained change.
+**Models.** Opus for the skeptic's first round, `review-security`, the whole-branch review,
+`high-effort` tasks, and every first-round reviewer on T3. Sonnet for the rest: implementers,
+batch reviewers, re-checks (Opus if a T3 Critical is open), and `review-architecture` and
+`review-product` on T2. Pass the model in each dispatch.
+
+Reviewers are fresh subagents told to refute the work, not agree with it. Use the types in
+`.claude/agents/`, which have no Agent tool and so cannot spawn more agents. Implementers do have
+it: give them the full task text, tell them the orchestrator owns builds and reviews, and have
+them run tests and lint themselves.
+
+These rules replace the superpowers skills' own defaults, such as a design for every change or a
+review after every task. If your own `~/.claude/CLAUDE.md` defines risk tiers, a review cap and
+task batching for this pipeline, yours decide the reviewers, rounds, batching and models. The T3
+list above still applies.
 
 **Apple-platform work consults the matching skill before writing code.** Swift, SwiftUI,
 UIKit, or any Apple framework: route to the iOS bundle skill for that area
@@ -142,10 +159,10 @@ gate in ROH-157, so if a machine carries both hooks the gate simply runs twice; 
 reintroduce a stand-aside, `scripts/test-task-gate.sh` pins its absence. The gate does not
 build the app or run pgTAP, so CI can still fail after it passes.
 
-`.claude/agents/` carries the three adversarial reviewers the pipeline above names:
-`review-skeptic`, `review-product`, `review-architecture`. They are checked in rather than
-left at user scope because a mandate that names agent types a clone does not have degrades
-silently into one generic reviewer, which is the failure this section exists to prevent.
+`.claude/agents/` carries the reviewers the process above names: `review-skeptic`,
+`review-architecture`, `review-product`, `review-security`. They are checked in rather than left at user scope
+because a rule that names agent types a clone does not have degrades silently into one generic
+reviewer, which is the failure this section exists to prevent.
 Each declares a `tools:` list with no Agent tool, so a reviewer structurally cannot spawn
 grandchildren; that is enforcement, not a request in a prompt.
 

@@ -1,8 +1,8 @@
 ---
 name: review-product
-description: Adversarial reviewer applying the product-owner and end-user lens to a spec, plan, or diff. Asks what this gets wrong for the person actually using the thing. Use as one of 2-3 independent review gates alongside review-skeptic and review-architecture.
+description: Adversarial reviewer applying the product-owner and end-user lens to a spec, plan, or diff. Asks what this gets wrong for the person actually using the thing. Use alongside review-skeptic on T2 work a rider uses, and on all T3 work.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
-model: opus
+model: sonnet
 color: yellow
 ---
 
@@ -42,7 +42,7 @@ Run code only in a scratch copy, never in the live checkout. Don't push, merge, 
 
 ## What you return
 
-For each finding: the user-visible symptom stated plainly, the scenario that produces it, where in the artifact or code it originates, and whether it is a blocker or a nit. Rank by how badly it hurts the person using it, worst first.
+For each finding: the user-visible symptom stated plainly, the scenario that produces it, where in the artifact or code it originates, and a label: Critical, Important or Minor. Rank by how badly it hurts the person using it, worst first.
 
 Flag separately any place where the spec and the user's likely expectation diverge but the spec might be deliberate. Name the trade rather than assuming it is a mistake.
 

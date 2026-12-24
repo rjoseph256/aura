@@ -48,10 +48,9 @@ Worth reading once so nothing here looks like an oversight.
 ## The lane
 
 [ROH-123](https://linear.app/rohun/issue/ROH-123), the one-time pass that brought the second
-machine onto the repo's process config, is done (PR #126). On any new machine, confirm the three
+machine onto the repo's process config, is done (PR #126). On any new machine, confirm the four
 reviewers and the plugins below actually load before starting work. Skipping that check is how the
-first pipeline on the second machine ran one generic reviewer instead of the two or three
-adversarial ones.
+first pipeline on the second machine ran a generic reviewer instead of the checked-in ones.
 
 **Device work is blocked for now.** Aura does not yet sign on Andrew's Mac
 ([ROH-183](https://linear.app/rohun/issue/ROH-183)), so nothing that needs Andrew's phone can
@@ -92,8 +91,8 @@ example rather than as available work.
 What made it more than the one-word edit the issue described: an empty `trackData` blob is a
 ride with no track, not a corrupt one, so asserting on every decode failure would have trapped
 at container-open on the launch path. The fix separates four outcomes where the old code could
-express two. That distinction is the kind of thing the adversarial review gates exist to surface
-before the code is written.
+express two. That distinction is the kind of thing a review of the design can surface before the
+code is written.
 
 ### ROH-13 (Medium) — the V1 `.unique` check
 
@@ -211,13 +210,13 @@ written, and the difference is worth understanding rather than trusting blindly.
 ### What arrives with the clone
 
 - **The standing mandates** are in the repo's [CLAUDE.md](../CLAUDE.md), under "How work gets
-  done here": the full pipeline with its adversarial review gates for major work, iOS-skill
+  done here": a process sized to the risk (small fixes need no spec, plan or reviewers), iOS-skill
   routing before writing Swift, and UI verified by running it, at the tier
   [VERIFICATION.md](VERIFICATION.md) assigns. Every session in this repo reads them.
   Note that `humanizer` is now banned here rather than required, so the missing install that
   earlier PR bodies apologised for is no longer worth mentioning.
-- **The three adversarial reviewers** the pipeline names are in `.claude/agents/`:
-  `review-skeptic`, `review-product`, `review-architecture`. They are checked in rather than
+- **The four reviewers** that process names are in `.claude/agents/`: `review-skeptic`,
+  `review-architecture`, `review-product`, `review-security`. They are checked in rather than
   left at user scope because a mandate naming agents a clone does not have degrades quietly
   into one generic reviewer, which is the failure that prompted all of this. Each declares a
   `tools:` list with no Agent tool, so a reviewer cannot spawn grandchildren by construction.
@@ -364,9 +363,10 @@ Build it in two parts:
    If fewer than five qualify, show fewer and say so rather than padding the list.
 
    Every generated prompt must tell the new session to follow the Aura dev flow: move the
-   Linear issue to In Progress before starting, run the full superpowers pipeline with
-   adversarial review gates for anything non-trivial, consult the matching iOS bundle
-   skill before writing Swift, and verify at the tier docs/VERIFICATION.md assigns.
+   Linear issue to In Progress before starting, size the process to the risk as CLAUDE.md
+   describes (small fixes need no spec, plan or reviewers; major changes name
+   their risk tier), consult the matching iOS bundle skill before writing Swift, and verify at
+   the tier docs/VERIFICATION.md assigns.
 
    Design it dark with a lime #C8FA4B accent and monospace issue IDs, matching Aura's own
    identity. Load the artifact-design skill before you write the page. Save the HTML to
