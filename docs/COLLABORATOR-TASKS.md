@@ -364,8 +364,9 @@ Build it in two parts:
 
    Every generated prompt must tell the new session to follow the Aura dev flow: move the
    Linear issue to In Progress before starting, size the process to the risk as CLAUDE.md
-   describes (small fixes need no spec, plan or reviewers; name the risk tier
-   otherwise), consult the matching iOS bundle skill before writing Swift, and verify at the tier docs/VERIFICATION.md assigns.
+   describes (small fixes need no spec, plan or reviewers; major changes name
+   their risk tier), consult the matching iOS bundle skill before writing Swift, and verify at
+   the tier docs/VERIFICATION.md assigns.
 
    Design it dark with a lime #C8FA4B accent and monospace issue IDs, matching Aura's own
    identity. Load the artifact-design skill before you write the page. Save the HTML to

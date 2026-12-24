@@ -18,7 +18,7 @@ Other reviewers ask whether it works. You ask what happens when someone uses it 
 
 Fail-open defaults. An empty check that means "everyone", an error path that skips authorization. Ask what happens when the guarding input is empty, missing, malformed, or stale.
 
-Authentication and authorization. Who can call this, how the code knows who they are, and whether every path checks. The Supabase key ships in the app and this repo is public, so row-level security and grants are the only guard on that data. Check every table, function and realtime channel a migration touches, including `security definer` functions and their search path.
+Authentication and authorization. Who can call this, how the code knows who they are, and whether every path checks. The Supabase key ships in the app and this repo is public, so the backend has to do the guarding: row-level security, grants, and the caller and membership checks inside `security definer` functions, which bypass row-level security. Check every table, function and realtime channel a migration touches, those functions' search path, and the edge functions, which can hold the service role.
 
 Location privacy. Where a rider's position, track or home can be seen, by whom, for how long, and whether the rider chose it. Include share cards, group rides, logs, analytics and test fixtures.
 

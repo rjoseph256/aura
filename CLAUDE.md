@@ -38,11 +38,12 @@ anyone's machine.
 debugging need no spec, plan or reviewers: the task gate, CI and the
 [docs/VERIFICATION.md](docs/VERIFICATION.md) tier are enough. Use
 `superpowers:systematic-debugging` for a bug and `superpowers:test-driven-development` for a
-contained change. One exception: any change in a T3 area below, even one line, gets
-`review-security` on its diff.
+contained change. Two exceptions: any change in a T3 area below, even one line, gets
+`review-security` on its diff, and prompts, rules, skills, agent files and runbooks count as
+code, not docs.
 
-A major change (a new user-facing feature, a subsystem, a real redesign) runs the six steps
-below. Its risk tier sets the reviewers. When unsure, take the higher tier. T1 to T3 are not the
+A major change (a new user-facing feature, a subsystem, a real redesign, anything that needs a
+design decision before code) runs the six steps below. Its risk tier sets the reviewers. When unsure, take the higher tier. T1 to T3 are not the
 verification tiers in VERIFICATION.md.
 
 | Risk tier | What | Reviewers, at spec and again at plan |
@@ -51,7 +52,8 @@ verification tiers in VERIFICATION.md.
 | T2 | Everything else | `review-skeptic` plus one: `review-architecture` (state, concurrency, multi-step flows) or `review-product` (anything a rider uses) |
 | T3 | Accounts and sign-in, migrations and RLS, sync, location privacy, anything that can't be undone | `review-skeptic`, `review-architecture`, `review-product` and `review-security` |
 
-1. `superpowers:brainstorming`: a short design with its tier, agreed before any code.
+1. `superpowers:brainstorming`: a short design with its tier, agreed before any code. Product choices go
+   to the PO.
 2. Spec review by the tier's reviewers.
 3. `superpowers:writing-plans`. Mark tasks that need design judgment `high-effort`.
 4. Plan review by the tier's reviewers. The skeptic runs the code the plan contains. Check the
@@ -60,11 +62,13 @@ verification tiers in VERIFICATION.md.
    tasks, then one reviewer checks the batch against the plan. A task gets its own implementer
    and reviewer if it touches a T3 area, is marked `high-effort` or drifted from the plan. T1 can
    run inline with `superpowers:executing-plans` instead.
-6. One whole-branch review before merging, at every tier. T3 adds `review-security` on the final
-   diff. Findings get one fix wave and one re-check.
+6. One whole-branch review before merging, at every tier. Check the tier again and run any
+   reviewer it now needs. T3 adds `review-security` on the final diff. Findings get one fix wave and one re-check.
 
-**Reviews are capped.** Reviewers label findings Critical, Important or Minor. A spec or plan
-gets one round, then at most one re-check, covering only the open findings and what changed.
+**Reviews are capped.** Reviewers label findings Critical, Important or Minor. A confirmed bug,
+or a security problem someone could really hit, is at least Important. A spec or plan gets one
+round, then at most one re-check by the skeptic (plus `review-security` on T3), covering only the
+open findings and what changed.
 Code gets at most two fix rounds per batch. Minor findings never start a round; put them on a
 follow-up list. When a cap runs out, fix what is left, cut it or accept it, write the reason in
 the PR, and carry on. Fix confirmed bugs rather than accepting them. Ask the PO instead when the
@@ -83,7 +87,8 @@ them run tests and lint themselves.
 
 These rules replace the superpowers skills' own defaults, such as a design for every change or a
 review after every task. If your own `~/.claude/CLAUDE.md` defines risk tiers, a review cap and
-task batching for this pipeline, yours win.
+task batching for this pipeline, yours decide the reviewers, rounds, batching and models. The T3
+list above still applies.
 
 **Apple-platform work consults the matching skill before writing code.** Swift, SwiftUI,
 UIKit, or any Apple framework: route to the iOS bundle skill for that area
