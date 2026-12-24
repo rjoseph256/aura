@@ -5,7 +5,7 @@ This file answers the next question: which board work that person can actually f
 how their Claude Code should be set up so their sessions run the same process as the owner's,
 and how they pick up work each morning without waiting to be handed a task.
 
-Written for Andrew. Board state as of 2026-07-28.
+Written for Andrew. Board state as of 2026-12-21.
 
 ## What makes an issue independent here
 
@@ -17,59 +17,72 @@ the code:
 2. **Supabase and the Apple account.** Migrations, edge functions, the CloudKit dashboard, and
    any capability that has to be enabled on the app id all live under the owner's credentials.
    A collaborator can write the SQL but cannot apply it.
-3. **Two epics the owner is actively driving.** Pause and Segmented Rides (ROH-74, running as
-   sequential passes ROH-101 → ROH-103) and Interface & Feel (ROH-45, ROH-50, ROH-53, ROH-54)
-   are mid-flight. Both rewrite the ride recorder, the coordinator, the schema, the Live
-   Activity, and the widget snapshot. Anything filed against them will collide.
+3. **One epic the owner is actively driving.** Interface & Feel is still in flight. Its cockpit,
+   identity-carrier and Crew family passes have shipped; the search overlay, Home motion and a
+   hygiene pass remain, so anything filed against those surfaces will collide. Pause and Segmented
+   Rides is no longer off-limits as a whole: ROH-74 (manual pause) shipped 2026-08-29. What is left
+   there is a follow-up tail plus unspecced auto-pause, so ask the owner before taking any of it.
 
 An issue is in this lane when it clears all three: it builds and proves itself on one Mac plus
-one iPhone, needs no backend write, and lives in files the two epics do not touch.
+one iPhone, needs no backend write, and lives in files the owner's active work does not touch.
 
 ## Off the table, and why
 
 Worth reading once so nothing here looks like an oversight.
 
-- ROH-8, ROH-9, ROH-10, ROH-11, ROH-12, ROH-47, ROH-87, ROH-111 (Device Verification): all
-  need the owner's device, a second identity, or both.
-- ROH-108 (CloudKit production schema promotion): Urgent, and a release gate, but it is a
+- ROH-11, ROH-12, ROH-87, ROH-122, ROH-216, ROH-234, ROH-236 (Device Verification): all need the
+  owner's device, a second identity, or both.
+- ROH-108 (CloudKit production schema promotion): High, and a release gate, but it is a
   console action inside the owner's Apple developer account.
-- ROH-101, ROH-102, ROH-103, ROH-106, ROH-107, ROH-109, ROH-112: the pause epic. ROH-112 in
-  particular reads like a tidy self-contained fix and is not. It depends on `pausedSeconds`
-  presentation calls that Pass 4 and Pass 5 own.
+- ROH-109 (retire `trackData`): waits for the V6 dual-write window to close.
 - ROH-18 (distinct join-failure messages): the single generic error is deliberate. Splitting it
   means changing `join_ride`, which is a migration on the owner's project.
 - ROH-66, ROH-17, ROH-73, ROH-80, ROH-20: group-ride work that needs a migration, a second
   device, or both.
-- ROH-76 (MetricKit): the spec was killed at adversarial review on 2026-07-19. Do not restart
-  it without the owner reopening the question.
+- ROH-76 (MetricKit): Canceled. The spec was killed at adversarial review on 2026-07-19. Do not
+  restart it without the owner reopening the question.
 - ROH-26 through ROH-30 (CarPlay, Watch, push-to-talk, Strava, sensors): each needs an
   entitlement or a third-party app registration under the owner's account.
-- ROH-31, ROH-32, ROH-33: product calls that belong to the PO, and ROH-32 needs someone riding
-  Pittsburgh hills.
+- ROH-31 (public name, domain, trademark): a product call that belongs to the PO.
 
 ## The lane
 
-**Do [ROH-123](https://linear.app/rohun/issue/ROH-123) before anything below it.** It is the
-one-time pass that brings your machine onto the repo's process config and proves the review
-gates actually fire. Work done before it runs through a weaker process than this repo requires,
-which is not a hypothetical: the first pipeline observed on the second machine ran a single
-generic reviewer instead of the two or three adversarial ones, because the mandate lived only in
-the owner's user-scope config and never reached the clone.
+[ROH-123](https://linear.app/rohun/issue/ROH-123), the one-time pass that brought the second
+machine onto the repo's process config, is done (PR #126). On any new machine, confirm the three
+reviewers and the plugins below actually load before starting work. Skipping that check is how the
+first pipeline on the second machine ran one generic reviewer instead of the two or three
+adversarial ones.
 
-Ranked. The first two exist to prove the toolchain and the process on something small before
-anything with real design surface in it.
+**Device work is blocked for now.** Aura does not yet sign on Andrew's Mac
+([ROH-183](https://linear.app/rohun/issue/ROH-183)), so nothing that needs Andrew's phone can
+be finished until that closes. Simulator and package work is unaffected.
+
+### Assigned to Andrew
+
+| Issue | State | What it is waiting on |
+|---|---|---|
+| [ROH-13](https://linear.app/rohun/issue/ROH-13) | Todo | A PO answer to the scoping question on the issue |
+| [ROH-183](https://linear.app/rohun/issue/ROH-183) | Backlog | Which Apple ID Xcode on Andrew's Mac is signed into |
+| [ROH-140](https://linear.app/rohun/issue/ROH-140) | Backlog | ROH-183. Partly covered already; the owner's comment lists what is left |
+| [ROH-237](https://linear.app/rohun/issue/ROH-237) | Backlog | A plan and its review gate, and ROH-115 first |
+| [ROH-238](https://linear.app/rohun/issue/ROH-238) | Backlog | ROH-237, then its own plan and review gate |
+
+ROH-237 and ROH-238 finish the group-explore work. Their code can be written alone, but the
+two-phone check stays with the owner.
+
+### Open to take
+
+Ranked. None of these has an assignee.
 
 | Issue | Size | Why it is safe to take |
 |---|---|---|
-| ~~[ROH-104](https://linear.app/rohun/issue/ROH-104)~~ | XS | Shipped 2026-07-29 in PR #110 |
-| [ROH-13](https://linear.app/rohun/issue/ROH-13) | S | Pure package tests, device-independent by definition |
 | [ROH-113](https://linear.app/rohun/issue/ROH-113) | M | Contained AuraKit bug with genuine design work in it |
 | [ROH-77](https://linear.app/rohun/issue/ROH-77) | M | Refactor for testability, no live backend needed |
-| [ROH-115](https://linear.app/rohun/issue/ROH-115) | M | Profiling, answer first and fix only if warranted |
-| [ROH-78](https://linear.app/rohun/issue/ROH-78) | M | Contained fix, but needs one PO answer up front |
-| [ROH-14](https://linear.app/rohun/issue/ROH-14) | L | Real feature, self-contained, one device is enough |
+| [ROH-115](https://linear.app/rohun/issue/ROH-115) | M | Profiling, answer first and fix only if warranted. Unblocks ROH-237 |
+| [ROH-78](https://linear.app/rohun/issue/ROH-78) | M | Contained fix, and the PO decision is recorded on the issue |
+| [ROH-14](https://linear.app/rohun/issue/ROH-14) | L | Real feature, self-contained. Needs one phone, so ROH-183 first |
 | [ROH-21](https://linear.app/rohun/issue/ROH-21) | M | Lives entirely in AuraWidgets |
-| [ROH-23](https://linear.app/rohun/issue/ROH-23) + [ROH-56](https://linear.app/rohun/issue/ROH-56) | M | Haptics pair, pure engine plus one setting |
+| [ROH-23](https://linear.app/rohun/issue/ROH-23) + [ROH-56](https://linear.app/rohun/issue/ROH-56) | M | Haptics pair, pure engine plus one setting. Feel check needs ROH-183 |
 
 ### ROH-104 (Low, Bug) — swallowed decode failures in the migration plan
 
@@ -90,9 +103,13 @@ starting. The first half of the original ask already shipped:
 that every attribute is optional or defaulted and that nothing carries `.unique` or a
 relationship.
 
-What is left is the second half. That suite pins the current schema only, so nothing yet
+What is left is the second half. That suite pins the current schema only (V7), so nothing yet
 confirms the frozen `RideSchemaV1` `.unique` never trips the CloudKit mirror during the V1 to V2
 `didMigrate`.
+
+Do not start it yet. A local container cannot validate CloudKit's rules, so this half may not be
+device-independent after all. Andrew's 2026-07-29 comment asks the PO whether a narrower package
+assertion is enough or whether it should move to a device pass, and that is unanswered.
 
 The trap to know before writing it: a new suite that materializes a V1 entity while the
 migration suites hold `RideSchemaV2.RideRecord` hits the process-global CoreData entity cache
@@ -109,7 +126,7 @@ that cell for ten minutes, with no retry and no signal.
 
 The design work is real, not incidental: "no gems in this cell" is a legitimate cacheable
 answer, so failure and emptiness have to become distinguishable before either fix works. Both
-files are in `AuraCore/Sources/AuraKit/Gems/` and neither epic touches them.
+files are in `AuraCore/Sources/AuraKit/Gems/` and the owner's active work touches neither.
 
 ### ROH-77 (Medium) — make the RPC error mapping testable
 
@@ -133,8 +150,10 @@ then `routeRibbon` in `RideMapView` maps all of them again into `CLLocationCoord
 
 This one is a measurement, not a fix. ROH-105 retired a phantom performance number without
 producing a real one, and the point here is to produce the real one before deciding whether
-caching against a segment-count signature is worth it. Replaying the golden-ride fixture scaled
-up is the cheap path. An honest "measured, it costs nothing, closing" is a good outcome.
+caching against a segment-count signature is worth it. ROH-237 names this as a prerequisite,
+because its peer layer would re-evaluate the ribbon about 30 times a second. Replaying the
+golden-ride fixture scaled up is the cheap path. An honest "measured, it costs nothing, closing"
+is a good outcome.
 
 ### ROH-78 (Medium) — gate `onArrive` during a group ride
 
@@ -193,37 +212,40 @@ written, and the difference is worth understanding rather than trusting blindly.
 
 - **The standing mandates** are in the repo's [CLAUDE.md](../CLAUDE.md), under "How work gets
   done here": the full pipeline with its adversarial review gates for major work, iOS-skill
-  routing before writing Swift, and device verification for UI. Every session in this repo
-  reads them. Note that `humanizer` is now banned here rather than required, so the missing
-  install that earlier PR bodies apologised for is no longer worth mentioning.
+  routing before writing Swift, and UI verified by running it, at the tier
+  [VERIFICATION.md](VERIFICATION.md) assigns. Every session in this repo reads them.
+  Note that `humanizer` is now banned here rather than required, so the missing install that
+  earlier PR bodies apologised for is no longer worth mentioning.
 - **The three adversarial reviewers** the pipeline names are in `.claude/agents/`:
   `review-skeptic`, `review-product`, `review-architecture`. They are checked in rather than
   left at user scope because a mandate naming agents a clone does not have degrades quietly
   into one generic reviewer, which is the failure that prompted all of this. Each declares a
   `tools:` list with no Agent tool, so a reviewer cannot spawn grandchildren by construction.
-- **The plugins** are declared in `.claude/settings.json`: `superpowers`, `all-ios-skills`,
-  `apple-platform-build-tools`, and `ios-build-verify`. Claude Code will ask you to trust the
-  marketplaces on first run, which is expected. Approve them. `all-ios-skills` is the one that
-  matters most day to day, 84 framework skills routed by name. `apple-platform-build-tools`
-  provides the `builder` subagent that absorbs xcodebuild output, and delegating builds to it is
-  what keeps a session's context from filling with logs.
+- **The plugins** are declared in `.claude/settings.json`: `superpowers`,
+  `apple-platform-build-tools`, `ios-build-verify`, and five iOS skill bundles from the
+  `swift-ios-skills` marketplace (`swiftui-skills`, `swift-core-skills`, `ios-engineering-skills`,
+  `ios-app-framework-skills`, `ios-data-framework-skills`). The bundles replaced the single
+  `all-ios-skills` plugin on 2026-09-19. Claude Code will ask you to trust the marketplaces on
+  first run, which is expected. Approve them. The iOS bundles matter most day to day.
+  `apple-platform-build-tools` provides the `builder` subagent that absorbs xcodebuild output, and
+  delegating builds to it is what keeps a session's context from filling with logs.
 
-  **Declaring them is not the same as getting them, and on the second machine it was not.**
-  Only `superpowers` installed unattended. Expect to check, and to repair by hand:
+  **Declaring them is not the same as getting them, and on the second machine it was not.** As of
+  2026-08-02 only `superpowers` had installed unattended
+  ([ROH-160](https://linear.app/rohun/issue/ROH-160), still open). Expect to check, and to repair
+  by hand:
 
-  - `all-ios-skills` and `apple-platform-build-tools` registered in
-    `~/.claude/plugins/installed_plugins.json` with the right scope and project path, but the
-    `installPath` directories they pointed at had never been created. The repair was to copy each
-    marketplace clone into the recorded `installPath` and write the `.claude-plugin/plugin.json`
-    that a working install has and neither of those repos ships. Both declare `"source": "./"`
-    in their marketplace manifest, meaning the plugin is the marketplace repo root; that is the
-    shape whose cache population did not happen. A third clone should expect the same wall.
-  - `ios-build-verify` never registered at all, and still has not. Its marketplace clones and
-    then nothing follows: no cache entry, no `installed_plugins.json` record, no skill. The cause
-    is still unknown. Two candidates have been ruled out — both its manifests are well-formed,
-    and the `{"source": "url"}` shape its marketplace uses is the same shape
-    `superpowers` uses successfully. Treat it as unavailable rather than as tooling you can plan
-    around.
+  - `apple-platform-build-tools` registered in `~/.claude/plugins/installed_plugins.json` with the
+    right scope and project path, but the `installPath` directory it pointed at had never been
+    created. The repair was to copy the marketplace clone into the recorded `installPath` and write
+    the `.claude-plugin/plugin.json` that a working install has and that repo does not ship. The
+    old `all-ios-skills` plugin failed the same way. The five bundles that replaced it have not
+    been checked on a second machine.
+  - `ios-build-verify` never registered at all. Its marketplace clones and then nothing follows: no
+    cache entry, no `installed_plugins.json` record, no skill. The cause is still unknown. Two
+    candidates have been ruled out: both its manifests are well-formed, and the
+    `{"source": "url"}` shape its marketplace uses is the same shape `superpowers` uses
+    successfully. Treat it as unavailable rather than as tooling you can plan around.
 
   Verify rather than assume: `~/.claude/plugins/installed_plugins.json` should carry a record for
   each plugin, and the `installPath` in that record should be a directory that actually exists and
@@ -283,11 +305,18 @@ existed does not error, it just falls back to a single generic review pass, whic
 failure the checked-in config was meant to end. After pulling anything under `.claude/`, restart
 before you trust the mandate.
 
-**The design skills are deliberately not here.** The owner's `~/.claude/skills/` holds 17 loose
-skill directories, and they are not vendored into this repo for two reasons. Only `impeccable`
-(Apache 2.0) and `humanizer` (MIT) carry a license, and this repo is public. More to the point
-they are web design tooling, and the design mandate already exempts native Apple UI from them.
-An iOS app gains nothing. Visual quality here comes from the iOS skills plus direct judgment.
+**The web design skills, and your own global mandate.** Never route native SwiftUI work through the
+web design skills by default (`impeccable`, `design-taste-frontend`, `emil-design-eng`, and the rest
+of that family), even when they are installed on your machine and your own instructions say to. The
+exception is a deliberate opt-in: a plan or a person may ask for a design-review pass on one specific
+native surface. The rule and its reasoning are in [CLAUDE.md](../CLAUDE.md), under "How work gets
+done here".
+
+If your own `~/.claude/CLAUDE.md` carries a standing design mandate, add a carve-out for this repo
+to it by hand. A user-scope file cannot be checked in, so nothing in the clone can do it for you.
+
+The skills are not vendored here either. Only `impeccable` (Apache 2.0) and `humanizer` (MIT) carry
+a license, and this repo is public.
 
 ### Repo gates that are easy to trip
 
@@ -329,15 +358,15 @@ Build it in two parts:
 
    Filter hard. Only surface issues that pass the three independence gates in
    COLLABORATOR-TASKS.md: no second device or second Apple ID, no Supabase migration or
-   Apple-account action, and no collision with the Pause & Segmented Rides epic (ROH-74,
-   passes ROH-101 to ROH-103) or the Interface & Feel epic (ROH-45, ROH-50, ROH-53,
-   ROH-54). If an issue is assigned to someone else or already In Progress, leave it out.
+   Apple-account action, and no collision with the Interface & Feel work still in flight
+   (search overlay, Home motion, hygiene). Leave out Pause & Segmented Rides issues unless
+   the owner has cleared them, and leave out Season Room, which is a different app. If an issue is assigned to someone else or already In Progress, leave it out.
    If fewer than five qualify, show fewer and say so rather than padding the list.
 
    Every generated prompt must tell the new session to follow the Aura dev flow: move the
    Linear issue to In Progress before starting, run the full superpowers pipeline with
-   adversarial review gates for anything non-trivial, consult the matching all-ios-skills
-   skill before writing Swift, and verify on the device where the change is device-visible.
+   adversarial review gates for anything non-trivial, consult the matching iOS bundle
+   skill before writing Swift, and verify at the tier docs/VERIFICATION.md assigns.
 
    Design it dark with a lime #C8FA4B accent and monospace issue IDs, matching Aura's own
    identity. Load the artifact-design skill before you write the page. Save the HTML to
