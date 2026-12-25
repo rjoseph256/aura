@@ -3,7 +3,7 @@ import AuraCore
 
 /// OSM Overpass live feed. Pure URLSession (no Mapbox), so it lives in AuraKit and is
 /// unit-testable. Any failure — offline, non-200, decode error — yields `[]`; discovery
-/// silently falls back to curated + personal. Live gems are photoless and ≤ Tier 2.
+/// silently falls back to curated + personal. Failures are never cached. Live gems are photoless and ≤ Tier 2.
 ///
 /// Region-cached: results for a given cell are reused for `stalenessSeconds` (see
 /// `GemRegionCache`) so a ride only pays for one Overpass round trip per region, not one
@@ -32,10 +32,11 @@ public struct LiveGemProvider: GemProviding {
         await cache.gems(near: coordinate, now: now()) {
             let request = OSMOverpass.request(near: coordinate, radiusMeters: radiusMeters, endpoint: endpoint)
             guard let (data, response) = try? await session.data(for: request),
-                  let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                return []
+                  let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  let elements = OSMOverpass.elements(from: data) else {
+                return nil   // failed, not "no gems here" — the cache must not keep it
             }
-            return OSMOverpass.elements(from: data).compactMap {
+            return elements.compactMap {
                 OSMGemMapping.gem(id: $0.id, name: $0.name, coordinate: $0.coordinate, tags: $0.tags)
             }
         }
