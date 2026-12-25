@@ -7,6 +7,7 @@ Aura/Resources/MapboxAccessToken
 Aura/Aura.xcodeproj/
 Aura/build/
 *.xcconfig.local
+Aura/Config/Signing.local.xcconfig
 xcuserdata/
 
 # Mapbox secret downloads token (per-worktree, never commit)
