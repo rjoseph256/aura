@@ -1,0 +1,12 @@
+// Empty by default: signing is automatic, from the project settings in project.yml.
+//
+// To sign with your own certificate and profiles, create Signing.local.xcconfig next to this
+// file. It is git-ignored and survives `xcodegen generate`. Fill in your two profile names:
+//
+//   CODE_SIGN_STYLE = Manual
+//   CODE_SIGN_IDENTITY = Apple Development
+//   PROVISIONING_PROFILE_SPECIFIER = $(AURA_PROFILE_$(TARGET_NAME))
+//   AURA_PROFILE_Aura = <app profile name>
+//   AURA_PROFILE_AuraWidgets = <widget profile name>
+
+#include? "Signing.local.xcconfig"

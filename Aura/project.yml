@@ -38,6 +38,11 @@ targets:
   Aura:
     type: application
     platform: iOS
+    # Signing defaults come from the project settings above. A Mac with its own certificate and
+    # profiles overrides them in a git-ignored file; see Config/Signing.xcconfig.
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
     sources:
       - Sources
       - path: Resources
@@ -96,6 +101,9 @@ targets:
   AuraWidgets:
     type: app-extension
     platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
     sources:
       - path: Widgets
         excludes:
@@ -123,7 +131,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.rohunjoseph.aura.AuraWidgets
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1"
-        CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: Widgets/AuraWidgets.entitlements
         SWIFT_VERSION: "6.0"
         SWIFT_APPROACHABLE_CONCURRENCY: YES
