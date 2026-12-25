@@ -52,16 +52,16 @@ machine onto the repo's process config, is done (PR #126). On any new machine, c
 reviewers and the plugins below actually load before starting work. Skipping that check is how the
 first pipeline on the second machine ran a generic reviewer instead of the checked-in ones.
 
-**Device work is blocked for now.** Aura does not yet sign on Andrew's Mac
-([ROH-183](https://linear.app/rohun/issue/ROH-183)), so nothing that needs Andrew's phone can
-be finished until that closes. Simulator and package work is unaffected.
+**Device work waits on the owner.** Aura can't be signed on Andrew's Mac, and the fix is on the
+owner's Apple account ([ROH-183](https://linear.app/rohun/issue/ROH-183)). There is nothing to
+change in Xcode. Simulator and package work is unaffected.
 
 ### Assigned to Andrew
 
 | Issue | State | What it is waiting on |
 |---|---|---|
 | [ROH-13](https://linear.app/rohun/issue/ROH-13) | Todo | A PO answer to the scoping question on the issue |
-| [ROH-183](https://linear.app/rohun/issue/ROH-183) | Backlog | Which Apple ID Xcode on Andrew's Mac is signed into |
+| [ROH-183](https://linear.app/rohun/issue/ROH-183) | Backlog | The owner, on the Apple account side |
 | [ROH-140](https://linear.app/rohun/issue/ROH-140) | Backlog | ROH-183. Partly covered already; the owner's comment lists what is left |
 | [ROH-237](https://linear.app/rohun/issue/ROH-237) | Backlog | A plan and its review gate, and ROH-115 first |
 | [ROH-238](https://linear.app/rohun/issue/ROH-238) | Backlog | ROH-237, then its own plan and review gate |
@@ -224,32 +224,29 @@ written, and the difference is worth understanding rather than trusting blindly.
   `apple-platform-build-tools`, `ios-build-verify`, and five iOS skill bundles from the
   `swift-ios-skills` marketplace (`swiftui-skills`, `swift-core-skills`, `ios-engineering-skills`,
   `ios-app-framework-skills`, `ios-data-framework-skills`). The bundles replaced the single
-  `all-ios-skills` plugin on 2026-09-19. Claude Code will ask you to trust the marketplaces on
-  first run, which is expected. Approve them. The iOS bundles matter most day to day.
+  `all-ios-skills` plugin on 2026-09-19. The iOS bundles matter most day to day.
   `apple-platform-build-tools` provides the `builder` subagent that absorbs xcodebuild output, and
   delegating builds to it is what keeps a session's context from filling with logs.
 
-  **Declaring them is not the same as getting them, and on the second machine it was not.** As of
-  2026-08-02 only `superpowers` had installed unattended
-  ([ROH-160](https://linear.app/rohun/issue/ROH-160), still open). Expect to check, and to repair
-  by hand:
+  **Each Mac has to install them once.** The checked-in settings turn the plugins on, but Claude
+  Code does not download them for you. Accept the prompt to trust the folder, then run this from
+  the repo root:
 
-  - `apple-platform-build-tools` registered in `~/.claude/plugins/installed_plugins.json` with the
-    right scope and project path, but the `installPath` directory it pointed at had never been
-    created. The repair was to copy the marketplace clone into the recorded `installPath` and write
-    the `.claude-plugin/plugin.json` that a working install has and that repo does not ship. The
-    old `all-ios-skills` plugin failed the same way. The five bundles that replaced it have not
-    been checked on a second machine.
-  - `ios-build-verify` never registered at all. Its marketplace clones and then nothing follows: no
-    cache entry, no `installed_plugins.json` record, no skill. The cause is still unknown. Two
-    candidates have been ruled out: both its manifests are well-formed, and the
-    `{"source": "url"}` shape its marketplace uses is the same shape `superpowers` uses
-    successfully. Treat it as unavailable rather than as tooling you can plan around.
+  ```
+  for p in superpowers@claude-plugins-official \
+      apple-platform-build-tools@apple-platform-build-tools \
+      ios-build-verify@ios-build-verify \
+      swiftui-skills@swift-ios-skills swift-core-skills@swift-ios-skills \
+      ios-engineering-skills@swift-ios-skills ios-app-framework-skills@swift-ios-skills \
+      ios-data-framework-skills@swift-ios-skills; do
+    claude plugin install "$p" --scope project
+  done
+  ```
 
-  Verify rather than assume: `~/.claude/plugins/installed_plugins.json` should carry a record for
-  each plugin, and the `installPath` in that record should be a directory that actually exists and
-  contains `.claude-plugin/plugin.json`. A missing skill at the moment you need it reads as the
-  model ignoring the mandate, which is the failure mode this whole document exists to prevent.
+  Then restart Claude Code. All eight installed this way on Claude Code 2.1.358 from a fresh clone
+  on 2026-12-24, `ios-build-verify` included. Running the same line again also restores a plugin
+  that is recorded as installed but whose files are missing. A missing skill at the moment you
+  need it reads as the model ignoring the mandate, so check with `claude plugin list`.
 - **The quality gate.** `.claude/settings.json` declares a `TaskCompleted` hook running
   `.claude/hooks/aura-task-gate.sh`, which runs `.claude/agent-gate.sh`: SwiftLint strict, the
   package suite with `--no-parallel`, the guard scripts (explore-rename, terrain-style,

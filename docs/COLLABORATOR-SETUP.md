@@ -1,8 +1,8 @@
 # Onboarding a collaborator
 
 How to get Aura building, running, and testing on a second person's Mac. Written for
-the case where **one person owns the Apple Developer account** and adds the collaborator
-to their team, rather than everyone holding their own paid membership.
+the case where **one person owns the Apple Developer account** and the collaborator works
+without a paid membership.
 
 Two things are gated and not in the repo: **Mapbox tokens** and **Apple code signing**. The
 code itself is public and the Supabase backend needs no credentials, so those come for free.
@@ -103,36 +103,28 @@ RLS-gated). The collaborator's build points at the shared cloud project out of t
 credentials, no env files. Managing the backend itself (edge functions, migrations) stays
 with the account owner.
 
-## 4. Apple signing — add the collaborator to your team
+## 4. Apple signing — the owner's side only
 
 The project commits the signing config so it survives `xcodegen generate`:
 
 - Team `DEVELOPMENT_TEAM: C3LFTV2QYK`, automatic signing.
 - Bundle IDs `com.rohunjoseph.aura` and `com.rohunjoseph.aura.AuraWidgets`.
 
-Because the team is committed, the collaborator does **not** edit any project files. They
-just need to be a member of that team:
+**A collaborator's Mac can't sign Aura for a device today.** The team is an individual Apple
+Developer membership. Apple lets an individual add people in App Store Connect, but
+[they are not part of the team](https://developer.apple.com/help/account/access/roles/) and get
+no certificates or provisioning profiles. The invite looks accepted on both sides and the team
+still never works in Xcode.
 
-1. **Owner:** App Store Connect → **Users and Access** → invite the collaborator's Apple ID
-   (role **Developer** or **Admin**). Included in the existing paid membership — extra team
-   members cost nothing.
-2. **Collaborator:** Xcode → Settings → Accounts → sign in with that Apple ID. Their account
-   now shows team `C3LFTV2QYK`.
-3. Open the project, and let Xcode manage signing for both the app and the `AuraWidgets`
-   extension. Automatic signing issues provisioning for the shared bundle IDs and
-   capabilities (Sign in with Apple, HealthKit, App Groups `group.app.aura.ios`,
-   iCloud/CloudKit `iCloud.com.rohunjoseph.aura`, Background Modes) — no per-person changes.
+So there is nothing for the collaborator to fix in Xcode. Do not change the team, the bundle IDs
+or the entitlements to get past the error: that breaks the App Group and iCloud. The simulator
+and the package tests need no signing and cover most work. How builds reach a collaborator's
+phone is the owner's call, tracked in [ROH-183](https://linear.app/rohun/issue/ROH-183).
 
-### Registering the device (Silver Bar)
+### The second phone (Silver Bar)
 
 The collaborator's iPhone is **Silver Bar**, the second-identity device from the group-ride
-two-device matrix. To run on it:
-
-1. Plug it into their Mac, select it as the run destination in Xcode, and Run. With the
-   collaborator on the team, Xcode registers the device UDID and builds a profile
-   automatically on first Run.
-2. If it was ever registered under the owner's account before, no action is needed — it
-   already counts against the team's device list.
+two-device matrix. Until ROH-183 is settled, the owner's Mac installs builds on it.
 
 For a second live identity (group rides need two Apple IDs on two phones), Silver Bar signs
 in as rider 2 while the owner's phone is rider 1. See [DEVICE-TESTING.md](DEVICE-TESTING.md).
@@ -173,9 +165,8 @@ in as rider 2 while the owner's phone is rider 1. See [DEVICE-TESTING.md](DEVICE
 
 ## 6. Repo, Linear, and backend access
 
-The Apple team invite in [§4](#4-apple-signing--add-the-collaborator-to-your-team) covers
-building and running. Three other things gate actually contributing, and none of them announce
-themselves until the collaborator is blocked.
+Three things gate actually contributing, and none of them announce themselves until the
+collaborator is blocked.
 
 **GitHub push access.** The repo is public, so cloning, building, and reading all work with no
 grant at all. That hides the gap: the first `git push` is where it surfaces. If they will open
@@ -207,11 +198,10 @@ no tokens, and no signing. Best when the goal is "try builds and report bugs" ra
 
 ## Quick checklist
 
-Order matters at the top: the two slowest items are downloads, and the two invites are
-asynchronous, so start all four before anything else.
+Order matters at the top: the slowest items are downloads, and the invites are asynchronous, so
+start those before anything else.
 
 - [ ] Xcode 26.x from the App Store, then `xcode-select`, license, `-runFirstLaunch`
-- [ ] Owner invites collaborator in App Store Connect → Users and Access (role Developer)
 - [ ] Owner adds them under GitHub → Settings → Collaborators, if they will push
 - [ ] Owner invites them to Linear as a Member
 - [ ] iOS simulator runtime: `xcrun simctl list devices available | grep iPhone`, else
@@ -220,9 +210,9 @@ asynchronous, so start all four before anything else.
 - [ ] Clone repo; `cd Aura && xcodegen generate`
 - [ ] Mapbox `pk.…` → `Aura/Resources/MapboxAccessToken`
 - [ ] Mapbox `sk.…` (`Downloads:Read`) → `~/.netrc`, mode 600
-- [ ] Collaborator signs into Xcode with that Apple ID; team `C3LFTV2QYK` appears
+- [ ] Install the repo's Claude Code plugins, listed in [COLLABORATOR-TASKS.md](COLLABORATOR-TASKS.md)
 - [ ] Collaborator authorizes the Linear MCP connector in their own Claude Code
-- [ ] Build to Simulator (no signing) or Run on Silver Bar (auto-registers)
+- [ ] Build to Simulator (no signing)
 - [ ] `cd AuraCore && swift test --no-parallel` passes
 - [ ] `swiftlint lint --strict` clean
 
