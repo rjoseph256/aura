@@ -12,7 +12,7 @@ struct OSMOverpassTests {
         #expect(q.contains("tourism"))
     }
 
-    @Test func decodesNodesWithTags() {
+    @Test func decodesNodesWithTags() throws {
         let json = Data("""
         {"elements":[
           {"type":"node","id":42,"lat":40.44,"lon":-79.99,"tags":{"tourism":"viewpoint","name":"Grandview"}},
@@ -20,7 +20,7 @@ struct OSMOverpassTests {
           {"type":"way","id":99,"tags":{"leisure":"park"}}
         ]}
         """.utf8)
-        let els = OSMOverpass.elements(from: json)
+        let els = try #require(OSMOverpass.elements(from: json))
         #expect(els.count == 2)   // way dropped (no lat/lon)
         #expect(els[0].id == "osm:node/42")
         #expect(els[0].name == "Grandview")
@@ -28,7 +28,7 @@ struct OSMOverpassTests {
         #expect(els[1].name == nil)
     }
 
-    @Test func malformedDataYieldsEmpty() {
-        #expect(OSMOverpass.elements(from: Data("nonsense".utf8)).isEmpty)
+    @Test func malformedDataYieldsNil() {
+        #expect(OSMOverpass.elements(from: Data("nonsense".utf8)) == nil)
     }
 }
