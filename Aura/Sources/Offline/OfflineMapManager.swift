@@ -43,26 +43,35 @@ final class OfflineMapManager: ObservableObject {
             return
         }
 
+        // The SDK calls these closures off the main thread. `@Sendable` stops them inheriting
+        // this class's main-actor isolation, which Swift 6 enforces with a crash at runtime.
         download = tileStore.loadTileRegion(
             forId: Self.regionId,
             loadOptions: loadOptions,
-            progress: { [weak self] progress in
+            progress: { @Sendable [weak self] progress in
                 let fraction = progress.requiredResourceCount > 0
                     ? Double(progress.completedResourceCount) / Double(progress.requiredResourceCount) : 0
-                Task { @MainActor in self?.progress = min(max(fraction, 0), 1) }
+                Task { @MainActor [weak self] in self?.progress = min(max(fraction, 0), 1) }
             },
-            completion: { [weak self] result in
-                Task { @MainActor in
-                    switch result {
-                    case .success: self?.progress = 1; self?.phase = .finished
-                    case .failure(let error): self?.phase = .failed(error.localizedDescription)
+            completion: { @Sendable [weak self] result in
+                let failure: String?
+                switch result {
+                case .success: failure = nil
+                case .failure(let error): failure = error.localizedDescription
+                }
+                Task { @MainActor [weak self] in
+                    if let failure {
+                        self?.phase = .failed(failure)
+                    } else {
+                        self?.progress = 1
+                        self?.phase = .finished
                     }
                 }
             })
 
         // Optional polish: also cache the dark style itself so it renders fully offline.
         if let stylePackOptions = StylePackLoadOptions(glyphsRasterizationMode: .ideographsRasterizedLocally) {
-            offlineManager.loadStylePack(for: .dark, loadOptions: stylePackOptions, completion: { _ in })
+            offlineManager.loadStylePack(for: .dark, loadOptions: stylePackOptions, completion: { @Sendable _ in })
         }
     }
 
