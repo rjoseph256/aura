@@ -83,7 +83,7 @@ struct ReplayMap: View {
             .onMapIdle { _ in if fitApplied { programmatic = false } }
             .gestureOptions(gestureOptions)
             .ornamentOptions(ornamentOptions)
-            .mapStyle(settings.mapStyle.mapboxStyle)
+            .mapStyle(settings.displayedMapStyle.mapboxStyle)
             .overlay(alignment: .bottomLeading) {
                 if case let .hold(kind, seconds) = sample.phase {
                     Text(ReplayReadout.holdLabel(kind: kind, seconds: seconds))

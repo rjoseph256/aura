@@ -32,6 +32,20 @@ struct MapStyleDefaultTests {
         #expect(MapStyle.auraTerrain.rawValue == "auraTerrain")
     }
 
+    @Test func offlineMapShowsDarkWithoutChangingTheSavedChoice() {
+        let d = emptyDefaults()
+        let fake = FakeKeyValueStore()
+        let store = SettingsStore(defaults: d, sync: fake)
+        store.mapStyle = .standard
+        store.usesOfflineMap = true
+        #expect(store.displayedMapStyle == .dark)
+        #expect(store.mapStyle == .standard)
+        #expect(d.string(forKey: "mapStyle") == "standard")
+        #expect(fake.string(forKey: "mapStyle") == "standard")
+        store.usesOfflineMap = false
+        #expect(store.displayedMapStyle == .standard)
+    }
+
     @Test func remoteAuraTerrainAppliesThroughTheSyncPath() {
         let fake = FakeKeyValueStore()
         let store = SettingsStore(defaults: emptyDefaults(), sync: fake)

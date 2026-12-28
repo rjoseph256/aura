@@ -260,6 +260,7 @@ private struct RootView: View {
         .onChange(of: router.isRideActive) { _, _ in syncLocationActivity() }
         .onChange(of: location.authorization) { _, _ in syncLocationActivity() }
         .task { syncLocationActivity() }
+        .task { await OfflineMapSwitch.run(updating: settings) }
         .onChange(of: router.pendingSignIn) { _, entry in
             guard entry != nil else { return }          // fires only on nil -> entry (gate's reentrancy guard blocks overwrite)
             Task {

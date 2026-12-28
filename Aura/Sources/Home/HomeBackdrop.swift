@@ -15,6 +15,7 @@ struct HomeBackdrop: View {
     var precise: Bool = false
     let placeName: String?
 
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.displayScale) private var displayScale
@@ -59,7 +60,8 @@ struct HomeBackdrop: View {
             center: camera.center,
             // The authored-style identity signals the snapshotter to load the bundled JSON, and
             // its version bakes into the cache key so a restyle invalidates stale snapshots.
-            styleURI: TerrainStyle.authoredStyleIdentity,
+            // Offline with the map downloaded, the stock dark style is the one the download covers.
+            styleURI: settings.usesOfflineMap ? TerrainStyle.fallbackStyleURI : TerrainStyle.authoredStyleIdentity,
             width: size.width, height: size.height,
             zoom: camera.zoom,
             quantizationDegrees: precise ? TerrainSnapshotRequest.preciseQuantizationDegrees

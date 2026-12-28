@@ -22,6 +22,12 @@ public final class SettingsStore {
     public var units: DistanceUnits { didSet { persist(units.rawValue, Key.units) } }
     public var voiceEnabled: Bool { didSet { persist(voiceEnabled, Key.voice) } }
     public var mapStyle: MapStyle { didSet { persist(mapStyle.rawValue, Key.mapStyle) } }
+    /// True while the phone is offline and the offline map is downloaded. Set by the app; never
+    /// saved or synced, so the rider's own `mapStyle` choice is untouched.
+    public var usesOfflineMap = false
+    /// The style maps should draw: the rider's choice, or dark (the only style the offline
+    /// download covers) while `usesOfflineMap` is true.
+    public var displayedMapStyle: MapStyle { usesOfflineMap ? .dark : mapStyle }
     /// Weekly distance target the home ring fills toward, stored in meters (unit-agnostic).
     public var weeklyGoalMeters: Double { didSet { persist(weeklyGoalMeters, Key.weeklyGoal) } }
     /// Opt-in: play a haptic on turn approach and arrival during a navigated ride.

@@ -17,7 +17,7 @@ final class OfflineMapManager: ObservableObject {
     private let tileStore = TileStore.default
     private let offlineManager = OfflineManager()
     private var download: Cancelable?
-    private static let regionId = "aura.pittsburgh"
+    static let regionId = "aura.pittsburgh"
 
     func downloadPittsburgh() {
         guard phase != .downloading else { return }
