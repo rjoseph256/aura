@@ -103,28 +103,49 @@ RLS-gated). The collaborator's build points at the shared cloud project out of t
 credentials, no env files. Managing the backend itself (edge functions, migrations) stays
 with the account owner.
 
-## 4. Apple signing — the owner's side only
+## 4. Apple signing
 
 The project commits the signing config so it survives `xcodegen generate`:
 
 - Team `DEVELOPMENT_TEAM: C3LFTV2QYK`, automatic signing.
 - Bundle IDs `com.rohunjoseph.aura` and `com.rohunjoseph.aura.AuraWidgets`.
 
-**A collaborator's Mac can't sign Aura for a device today.** The team is an individual Apple
-Developer membership. Apple lets an individual add people in App Store Connect, but
+The simulator and the package tests need no signing and cover most work. This section is for
+putting Aura on an iPhone.
+
+**Automatic signing doesn't work for a collaborator.** The team is an individual Apple Developer
+membership. Apple lets an individual add people in App Store Connect, but
 [they are not part of the team](https://developer.apple.com/help/account/access/roles/) and get
 no certificates or provisioning profiles. The invite looks accepted on both sides and the team
-still never works in Xcode.
+still never works in Xcode. Do not change the team, the bundle IDs or the entitlements to get
+past the error: that breaks the App Group and iCloud.
 
-So there is nothing for the collaborator to fix in Xcode. Do not change the team, the bundle IDs
-or the entitlements to get past the error: that breaks the App Group and iCloud. The simulator
-and the package tests need no signing and cover most work. How builds reach a collaborator's
-phone is the owner's call, tracked in [ROH-183](https://linear.app/rohun/issue/ROH-183).
+**What works is a certificate and two profiles from the owner.** Set up once per Mac:
+
+1. On the Mac that will build, make a certificate request in Keychain Access (Certificate
+   Assistant > Request a Certificate From a Certificate Authority, saved to disk). Send the owner
+   that file and the iPhone's identifier privately, never in this repo. The private key stays in
+   that Mac's keychain and is never sent to anyone.
+2. The owner creates a development certificate from the request, and two development profiles, one
+   for the app and one for the widgets. Each covers that certificate and that iPhone.
+3. Open the certificate to add it to the login keychain, and add both profiles to Xcode. Then run
+   `security find-identity -v -p codesigning`. If it shows 0 valid identities, Apple's
+   intermediate certificate is probably missing: install "Worldwide Developer Relations - G3" from
+   [Apple's certificate page](https://www.apple.com/certificateauthority/) and run it again. Leave
+   the trust settings alone.
+4. Create `Aura/Config/Signing.local.xcconfig` with the two profile names. The template is in the
+   comment in [Signing.xcconfig](../Aura/Config/Signing.xcconfig). The file is git-ignored and
+   only changes signing on that Mac.
+5. Run `cd Aura && xcodegen generate`, open `Aura.xcodeproj`, pick the Aura scheme and the iPhone,
+   and press Run.
+
+The certificate and profiles expire after a year, and a new Mac or iPhone needs new ones. Both are
+the owner's to make. Never commit any of these files.
 
 ### The second phone (Silver Bar)
 
 The collaborator's iPhone is **Silver Bar**, the second-identity device from the group-ride
-two-device matrix. Until ROH-183 is settled, the owner's Mac installs builds on it.
+two-device matrix. The collaborator's Mac installs builds on it, set up as above.
 
 For a second live identity (group rides need two Apple IDs on two phones), Silver Bar signs
 in as rider 2 while the owner's phone is rider 1. See [DEVICE-TESTING.md](DEVICE-TESTING.md).
@@ -213,6 +234,7 @@ start those before anything else.
 - [ ] Install the repo's Claude Code plugins, listed in [COLLABORATOR-TASKS.md](COLLABORATOR-TASKS.md)
 - [ ] Collaborator authorizes the Linear MCP connector in their own Claude Code
 - [ ] Build to Simulator (no signing)
+- [ ] For builds on an iPhone: the certificate, profiles and local file in [§4](#4-apple-signing)
 - [ ] `cd AuraCore && swift test --no-parallel` passes
 - [ ] `swiftlint lint --strict` clean
 

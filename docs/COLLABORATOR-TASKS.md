@@ -52,17 +52,15 @@ machine onto the repo's process config, is done (PR #126). On any new machine, c
 reviewers and the plugins below actually load before starting work. Skipping that check is how the
 first pipeline on the second machine ran a generic reviewer instead of the checked-in ones.
 
-**Device work waits on the owner.** Aura can't be signed on Andrew's Mac, and the fix is on the
-owner's Apple account ([ROH-183](https://linear.app/rohun/issue/ROH-183)). There is nothing to
-change in Xcode. Simulator and package work is unaffected.
+**One-phone device work is open.** Andrew's Mac can sign Aura and run it on Andrew's iPhone, using
+the setup in [COLLABORATOR-SETUP.md §4](COLLABORATOR-SETUP.md#4-apple-signing). Checks that need
+two phones still wait on the owner.
 
 ### Assigned to Andrew
 
 | Issue | State | What it is waiting on |
 |---|---|---|
-| [ROH-13](https://linear.app/rohun/issue/ROH-13) | Todo | A PO answer to the scoping question on the issue |
-| [ROH-183](https://linear.app/rohun/issue/ROH-183) | Backlog | The owner, on the Apple account side |
-| [ROH-140](https://linear.app/rohun/issue/ROH-140) | Backlog | ROH-183. Partly covered already; the owner's comment lists what is left |
+| [ROH-140](https://linear.app/rohun/issue/ROH-140) | Backlog | Nothing on signing any more. Partly covered already; the owner's comment lists what is left |
 | [ROH-237](https://linear.app/rohun/issue/ROH-237) | Backlog | A plan and its review gate, and ROH-115 first |
 | [ROH-238](https://linear.app/rohun/issue/ROH-238) | Backlog | ROH-237, then its own plan and review gate |
 
@@ -75,13 +73,12 @@ Ranked. None of these has an assignee.
 
 | Issue | Size | Why it is safe to take |
 |---|---|---|
-| [ROH-113](https://linear.app/rohun/issue/ROH-113) | M | Contained AuraKit bug with genuine design work in it |
 | [ROH-77](https://linear.app/rohun/issue/ROH-77) | M | Refactor for testability, no live backend needed |
 | [ROH-115](https://linear.app/rohun/issue/ROH-115) | M | Profiling, answer first and fix only if warranted. Unblocks ROH-237 |
 | [ROH-78](https://linear.app/rohun/issue/ROH-78) | M | Contained fix, and the PO decision is recorded on the issue |
-| [ROH-14](https://linear.app/rohun/issue/ROH-14) | L | Real feature, self-contained. Needs one phone, so ROH-183 first |
+| [ROH-14](https://linear.app/rohun/issue/ROH-14) | L | Real feature, self-contained. Needs one phone |
 | [ROH-21](https://linear.app/rohun/issue/ROH-21) | M | Lives entirely in AuraWidgets |
-| [ROH-23](https://linear.app/rohun/issue/ROH-23) + [ROH-56](https://linear.app/rohun/issue/ROH-56) | M | Haptics pair, pure engine plus one setting. Feel check needs ROH-183 |
+| [ROH-23](https://linear.app/rohun/issue/ROH-23) + [ROH-56](https://linear.app/rohun/issue/ROH-56) | M | Haptics pair, pure engine plus one setting. Feel check needs one phone |
 
 ### ROH-104 (Low, Bug) — swallowed decode failures in the migration plan
 
@@ -93,39 +90,6 @@ ride with no track, not a corrupt one, so asserting on every decode failure woul
 at container-open on the launch path. The fix separates four outcomes where the old code could
 express two. That distinction is the kind of thing a review of the design can surface before the
 code is written.
-
-### ROH-13 (Medium) — the V1 `.unique` check
-
-Narrowed on 2026-07-29, and the issue description now leads with the change, so read it before
-starting. The first half of the original ask already shipped:
-`AuraCore/Tests/AuraKitTests/SchemaInvariantTests.swift` runs in package CI and already asserts
-that every attribute is optional or defaulted and that nothing carries `.unique` or a
-relationship.
-
-What is left is the second half. That suite pins the current schema only (V7), so nothing yet
-confirms the frozen `RideSchemaV1` `.unique` never trips the CloudKit mirror during the V1 to V2
-`didMigrate`.
-
-Do not start it yet. A local container cannot validate CloudKit's rules, so this half may not be
-device-independent after all. Andrew's 2026-07-29 comment asks the PO whether a narrower package
-assertion is enough or whether it should move to a device pass, and that is unanswered.
-
-The trap to know before writing it: a new suite that materializes a V1 entity while the
-migration suites hold `RideSchemaV2.RideRecord` hits the process-global CoreData entity cache
-under the same name. That is the ROH-65 hazard, and it crashed CI from an unrelated suite once
-already. `SchemaInvariantTests` carries `.swiftDataSerialized` for exactly this reason.
-
-### ROH-113 (Medium) — a timed-out Overpass fetch poisons the gem cache
-
-`CompositeGemProvider.livePath` races the live provider against a 2s timeout, then cancels.
-The cancelled child keeps running: `LiveGemProvider.gems` wraps `session.data(for:)` in `try?`
-so the cancellation is swallowed and the closure returns `[]`, and `GemRegionCache.gems` caches
-that unconditionally with no `Task.isCancelled` check. One slow round trip caches zero gems for
-that cell for ten minutes, with no retry and no signal.
-
-The design work is real, not incidental: "no gems in this cell" is a legitimate cacheable
-answer, so failure and emptiness have to become distinguishable before either fix works. Both
-files are in `AuraCore/Sources/AuraKit/Gems/` and the owner's active work touches neither.
 
 ### ROH-77 (Medium) — make the RPC error mapping testable
 
