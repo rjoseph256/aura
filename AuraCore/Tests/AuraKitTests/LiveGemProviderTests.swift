@@ -123,12 +123,22 @@ struct LiveGemProviderTests {
         #expect(await live.gems(near: pittsburgh).map(\.id) == ["osm:node/7"])
     }
 
+    /// A 200 carrying an Overpass error remark is a server failure, not an empty area (ROH-289).
+    @Test func errorRemarkIsNotCached() async {
+        StubURLProtocol.set(status: 200, body: Data(#"{"elements":[],"remark":"runtime error"}"#.utf8))
+        let live = LiveGemProvider(session: session(), now: { Date(timeIntervalSince1970: 0) })
+        #expect(await live.lookup(near: pittsburgh) == GemLookup(gems: [], liveFailed: true))
+
+        StubURLProtocol.set(status: 200, body: oneGem)
+        #expect(await live.gems(near: pittsburgh).map(\.id) == ["osm:node/7"])
+    }
+
     /// The other side of the distinction: a real "nothing here" answer is still cached.
     @Test func genuinelyEmptyRegionIsCached() async {
         StubURLProtocol.set(status: 200, body: Data(#"{"elements":[]}"#.utf8))
         StubURLProtocol.resetCount()
         let live = LiveGemProvider(session: session(), now: { Date(timeIntervalSince1970: 0) })
-        #expect(await live.gems(near: pittsburgh).isEmpty)
+        #expect(await live.lookup(near: pittsburgh) == GemLookup(gems: [], liveFailed: false))
         #expect(await live.gems(near: pittsburgh).isEmpty)
         #expect(StubURLProtocol.requestCount == 1)
     }

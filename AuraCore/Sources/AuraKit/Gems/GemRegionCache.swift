@@ -16,16 +16,17 @@ public actor GemRegionCache {
         self.stalenessSeconds = stalenessSeconds
     }
 
-    /// `fetch` returns `nil` when it failed and `[]` when there are genuinely no gems here.
+    /// `fetch` returns `nil` when it failed and `[]` when there are genuinely no gems here,
+    /// and so does this method.
     /// Only the second is cached, so a failed or cancelled fetch is retried on the next call
     /// instead of reading as an empty region for the whole staleness window (ROH-113).
     public func gems(near coordinate: Coordinate, now: Date,
-                     fetch: @Sendable () async -> [Gem]?) async -> [Gem] {
+                     fetch: @Sendable () async -> [Gem]?) async -> [Gem]? {
         let cell = self.cell(for: coordinate)
         if let e = entry, e.cell == cell, now.timeIntervalSince(e.at) < stalenessSeconds {
             return e.gems
         }
-        guard let gems = await fetch() else { return [] }
+        guard let gems = await fetch() else { return nil }
         entry = Entry(cell: cell, at: now, gems: gems)
         return gems
     }

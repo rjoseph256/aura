@@ -16,7 +16,7 @@ struct GemRegionCacheTests {
         let calls = Counter()
         _ = await cache.gems(near: p, now: Date(timeIntervalSince1970: 0)) { await calls.bump(); return [g("a")] }
         let second = await cache.gems(near: p, now: Date(timeIntervalSince1970: 100)) { await calls.bump(); return [g("b")] }
-        #expect(second.map(\.id) == ["a"])          // served from cache
+        #expect(second?.map(\.id) == ["a"])          // served from cache
         #expect(await calls.value == 1)
     }
 
@@ -25,7 +25,7 @@ struct GemRegionCacheTests {
         let calls = Counter()
         _ = await cache.gems(near: p, now: Date(timeIntervalSince1970: 0)) { await calls.bump(); return [g("a")] }
         let second = await cache.gems(near: p, now: Date(timeIntervalSince1970: 700)) { await calls.bump(); return [g("b")] }
-        #expect(second.map(\.id) == ["b"])
+        #expect(second?.map(\.id) == ["b"])
         #expect(await calls.value == 2)
     }
 
