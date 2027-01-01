@@ -84,7 +84,7 @@ struct GroupRideJoinView: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 72)
                 } else {
-                    Text("Your crew sees your name and where you are during the ride.")
+                    Text("Everyone in this ride sees your name, and your location while you ride.")
                         .font(.footnote)
                         .foregroundStyle(AuraTheme.textSecondary)
                         .multilineTextAlignment(.center)
