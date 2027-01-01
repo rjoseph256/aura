@@ -127,7 +127,10 @@ private struct RootView: View {
                     case let .joinRide(seed):
                         // Pushed (not a sheet) so it never conflicts with Home's
                         // always-present dashboard sheet; only the view's own Cancel shows.
+                        // `.id`: a second link swaps the seed in place, and the code boxes are
+                        // `@State` seeded once, so they would keep showing the first code.
                         GroupRideJoinView(seed: seed)
+                            .id(seed)
                             .navigationBarBackButtonHidden(true)
                     case .history:
                         HistoryView()

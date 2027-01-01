@@ -27,9 +27,8 @@ struct GroupRideJoinView: View {
     private static let codeLength = 8
 
     /// `seed` lets previews show a partial/complete code without driving a keyboard. In
-    /// production it defaults to an empty start, except the joinFailed Try-again path
-    /// (`GroupRideFlowView`), which re-enters this screen seeded with the code the rider
-    /// already typed (ROH-231).
+    /// production it is empty for a fresh start, the typed code on the joinFailed Try-again path
+    /// (`GroupRideFlowView`, ROH-231), and the link's code when a join link opened the screen.
     init(seed: String = "") {
         _rawInput = State(initialValue: seed)
     }
@@ -84,6 +83,12 @@ struct GroupRideJoinView: View {
                         .foregroundStyle(AuraTheme.textSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 72)
+                } else {
+                    Text("Your crew sees your name and where you are during the ride.")
+                        .font(.footnote)
+                        .foregroundStyle(AuraTheme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, AuraTheme.Spacing.xxl)

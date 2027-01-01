@@ -35,17 +35,13 @@ final class AppRouter {
     /// Routes an `aura://…` deep link onto the nav path. A recording ride takes precedence:
     /// a URL must never abandon it, so every link is dropped while `isRideActive`. Unknown
     /// links are dropped too, because the parser returns nil for them. The link→path mapping
-    /// lives in `AppRoute.stack(for:)` (pure, unit-tested); the only side effect kept here is
-    /// remembering a previewed place. A `.join` link goes through the group-ride auth gate
-    /// instead of straight onto the path, so an unauthenticated deep link defers to sign-in.
+    /// lives in `AppRoute.opening(_:from:)` (pure, unit-tested); the only side effect kept here
+    /// is remembering a previewed place. A `.join` link opens the join screen with its code
+    /// filled in; that screen's Join button goes through the group-ride auth gate.
     func handle(url: URL) {
         guard !isRideActive, let link = DeepLink.parse(url) else { return }
         if case let .preview(place) = link { remember(place) }
-        if case let .join(code) = link {
-            startGroupRide(.join(code))
-            return
-        }
-        path = AppRoute.stack(for: link)
+        path = AppRoute.opening(link, from: path)
     }
 
     /// Reads auth state without AppRouter importing AuthStore. Set once at app init (Task 9).
