@@ -106,7 +106,7 @@ final class AppRouter {
     func replaceTopWithGroupRide(_ entry: GroupRideEntry) {
         // The ride beneath can have started while the join screen was up. Replacing it would
         // tear its screen down and lose the recording, so go back to it.
-        guard !isRideUnderWay else { closeJoinScreen(); return }
+        guard !isRideActive else { closeJoinScreen(); return }
         let isSignedIn = checkSignedIn()
         guard isSignedIn || pendingSignIn == nil else { return }
         openCrewRide?.leave()
@@ -118,6 +118,11 @@ final class AppRouter {
             pendingSignIn = entry
             path = beneath
         }
+    }
+
+    /// Takes the crew ride's screen away, and a join screen that was opened over it.
+    func closeCrewRide() {
+        if let index = path.firstIndex(where: \.isCrewRide) { path.removeSubrange(index...) }
     }
 
     /// Back from the join screen to what it was opened over. Safe to call twice: a second pop would

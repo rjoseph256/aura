@@ -116,7 +116,10 @@ final class JoinLinkUITests: XCTestCase {
         let join = app.buttons["Join"]
         XCTAssertTrue(join.waitForExistence(timeout: 10), "the link did not open the join screen")
         join.tap()
-        XCTAssertTrue(app.alerts["Leave your current crew ride?"].waitForExistence(timeout: 5))
+        let alert = app.alerts["Leave your current crew ride?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        // Alone in this ride, so leaving it ends it.
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "so it ends")).firstMatch.exists)
 
         let ride = RideScreen(app: app)
         XCTAssertTrue(ride.pauseControl.waitForExistence(timeout: 30), "the started ride is not on screen")

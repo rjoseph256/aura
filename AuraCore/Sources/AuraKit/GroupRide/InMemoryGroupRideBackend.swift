@@ -26,6 +26,8 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
         public var hangCreate = false   // test spy: park createRide until cancelled; public — see type doc
         var beforeLeaveLands: (@Sendable () async -> Void)?    // test spy: holds a leave the server already has
         var beforeStatusReturns: (@Sendable () async -> Void)?   // test spy: holds a status answer
+        var beforeStartReturns: (@Sendable () async -> Void)?    // test spy: holds a start answer
+        var beforeRosterReturns: (@Sendable () async -> Void)?   // test spy: holds a roster answer
         var onEndLeaveEntered: (@Sendable () -> Void)?    // test spy: fired when end/leave is entered
         var endLeaveCallCount = 0                          // test spy: how many times end/leave ran
         var rosterCallCount = 0   // test spy: how many times roster() ran
@@ -107,6 +109,7 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
     public func roster(rideID: UUID) async throws -> [RosterMember] {
         store.rosterCallCount += 1
         if let forced = store.forceRosterError { throw forced }
+        await store.beforeRosterReturns?()
         return (store.members[rideID] ?? []).map {
             RosterMember(userID: $0, displayName: store.names[$0] ?? "Rider",
                          role: $0 == store.rides[rideID]?.hostID ? .host : .member)
@@ -122,6 +125,7 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
         guard let ride = store.rides[rideID], ride.hostID == uid else { throw GroupRideError.notHost }
         guard ride.startedAt == nil, ride.endedAt == nil else { return }   // idempotent
         store.rides[rideID] = ride.replacing(startedAt: Date(timeIntervalSince1970: 10))
+        await store.beforeStartReturns?()
     }
 
     public func rideStatus(rideID: UUID) async throws -> RideLifecycleStatus {

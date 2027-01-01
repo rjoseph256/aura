@@ -185,6 +185,40 @@ struct GroupRideLeaveTests {
         #expect(guest.session.phase == .ended)
     }
 
+    @Test func aLateStartAnswerDoesNotUndoLeaving() async throws {
+        let backend = InMemoryGroupRideBackend()
+        try await backend.signIn(idToken: "h", nonce: "n", displayName: "Mike")
+        let host = GroupRideSession(backend: backend, transport: InMemoryRideSessionTransport(),
+                                    displayNameProvider: { "Mike" }, pendingLeaves: PendingLeaves())
+        await host.create(route: nil)
+        let asked = AsyncGate()
+        let answer = AsyncGate()
+        backend.store.beforeStartReturns = { asked.open(); await answer.wait() }
+        let starting = Task { await host.startRiding() }
+        await asked.wait()
+        host.leave()
+        answer.open()
+        await starting.value
+        #expect(host.phase == .ended)
+        #expect(!host.startFailed)
+    }
+
+    @Test func leavingWhileTheRosterLoadsDoesNotGoLive() async throws {
+        let guest = try await guest()
+        let asked = AsyncGate()
+        let answer = AsyncGate()
+        guest.backend.store.beforeRosterReturns = { asked.open(); await answer.wait() }
+        let goingLive = Task { await guest.session.beginLiveSession() }
+        await asked.wait()
+        guest.session.leave()
+        answer.open()
+        await goingLive.value
+        guest.transport.emit(.connected)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(!guest.transport.hasSubscriber, "opened the crew's live channel after leaving")
+        #expect(!guest.session.isLive)
+    }
+
     /// The host leaving hands a member the ride. A member's exit still only leaves it.
     @Test func leavingAfterBeingPromotedDoesNotEndTheRideForEveryone() async throws {
         let guest = try await guest()
@@ -206,6 +240,8 @@ struct GroupRideLeaveTests {
             lobbyPollInterval: .milliseconds(20))
         await session?.create(route: nil)
         await session?.beginLiveSession()
+        // Long enough for the ticker and the poll to be asleep, which is when they used to hold on.
+        try await Task.sleep(for: .milliseconds(100))
         weak let dropped = session
         session = nil
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))

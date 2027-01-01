@@ -112,16 +112,19 @@ struct GroupRideJoinView: View {
         // The crew ride this screen was opened over has started. It records and shares from that
         // moment, so the rider goes back to it instead of looking at a code form.
         .onChange(of: router.isRideUnderWay) { _, isUnderWay in
-            guard isUnderWay else { return }
-            entryAwaitingLeave = nil
-            router.closeJoinScreen()
+            if isUnderWay { returnToStartedRide() }
+        }
+        // On its own as well, for a link that opened this screen in the moment between the start
+        // and the first recorded point.
+        .onChange(of: router.isRideActive) { _, isActive in
+            if isActive { returnToStartedRide() }
         }
         .alert("Leave your current crew ride?", isPresented: isAskingToLeave,
                presenting: entryAwaitingLeave) { entry in
             Button("Leave", role: .destructive) { router.replaceTopWithGroupRide(entry) }
             Button("Stay", role: .cancel) {}
         } message: { _ in
-            Text("You can be in one crew ride at a time. The others stay in it.")
+            Text(leavingConsequence)
         }
     }
 
@@ -248,6 +251,18 @@ struct GroupRideJoinView: View {
         .disabled(!isValid)
     }
 
+    private var leavingConsequence: String {
+        let hasOthers = (router.openCrewRide?.peers.count ?? 0) > 1
+        return hasOthers
+            ? "You can be in one crew ride at a time. The others stay in it."
+            : "You can be in one crew ride at a time. You're the only one in this one, so it ends."
+    }
+
+    private func returnToStartedRide() {
+        entryAwaitingLeave = nil
+        router.closeJoinScreen()
+    }
+
     private func attemptJoin() {
         guard let joinCode else { return }
         enter(.join(joinCode))
@@ -255,7 +270,7 @@ struct GroupRideJoinView: View {
 
     private func enter(_ entry: GroupRideEntry) {
         isFocused = false
-        guard !router.isRideUnderWay else { router.closeJoinScreen(); return }
+        guard !router.isRideActive else { router.closeJoinScreen(); return }
         if let open = router.openCrewRide {
             if case let .join(code) = entry, code == open.joinCode {
                 router.closeJoinScreen()   // already in this one: back to it

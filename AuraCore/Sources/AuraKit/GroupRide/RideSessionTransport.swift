@@ -60,6 +60,7 @@ public final class InMemoryRideSessionTransport: RideSessionTransport {
     }
 
     private var current: Subscription?
+    var hasSubscriber: Bool { current != nil }
 
     public init() {}
 

@@ -103,9 +103,7 @@ struct GroupLobbyView: View {
         .toolbar {
             if session.isHost {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Leave") {
-                        if rows.count > 1 { isAskingToLeave = true } else { leave() }
-                    }
+                    Button("Leave") { isAskingToLeave = true }
                     .foregroundStyle(AuraTheme.textSecondary)
                 }
             }
@@ -114,13 +112,15 @@ struct GroupLobbyView: View {
             Button("Leave", role: .destructive) { leave() }
             Button("Stay", role: .cancel) {}
         } message: {
-            Text("The others stay in it, and one of them becomes the host.")
+            Text(rows.count > 1
+                 ? "The others stay in it, and one of them becomes the host."
+                 : "You're the only one in it, so it ends and its code stops working.")
         }
     }
 
     private func leave() {
         session.leave()
-        router.pop()
+        router.closeCrewRide()
     }
 
     // MARK: - Header
