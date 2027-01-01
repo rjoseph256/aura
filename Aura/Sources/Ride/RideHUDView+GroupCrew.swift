@@ -28,6 +28,14 @@ extension RideHUDView {
         isGroupHost ? "End the group ride for everyone?" : "Leave the crew or end your ride?"
     }
 
+    /// A host's end in flight, or one that failed and can be retried. Empty otherwise.
+    @ViewBuilder
+    var endStatus: some View {
+        if let groupSession, groupSession.phase == .riding, groupSession.isEnding || groupSession.endFailed {
+            GroupStatusPills(session: groupSession, onRetried: finishOwnRideIfEnded)
+        }
+    }
+
     /// Host: dissolve the crew for everyone — `end()` calls the backend, emitting the host-left
     /// signal that dissolves every guest's crew chrome — then finish this rider's own ride, but
     /// only once that has actually landed server-side. A transient failure sets
@@ -40,25 +48,22 @@ extension RideHUDView {
     }
 
     /// Drop out of the crew and keep riding solo. The ride itself is not ended and this rider's
-    /// recording continues, so a transient failure is tolerable here in a way it is not above:
-    /// this path never finishes the ride, so the rider keeps riding either way.
+    /// recording continues. `leave()` takes effect at once; the server is told behind it.
     func leaveCrewKeepRiding() {
         groupSession?.leave()
     }
 
-    /// Member: leave the crew first, then finish — same ordering as the host path, so the ride
-    /// is never finished locally while the rider is still a member server-side.
+    /// Member: leave the crew, then finish. Nothing to wait for, unlike the host path: `leave()`
+    /// stops sharing at once and cannot fail.
     func endRideAsMember() {
-        Task {
-            await groupSession?.endAsMember()
-            await finishOwnRideIfEnded()
-        }
+        groupSession?.leave()
+        Task { await finishOwnRideIfEnded() }
     }
 
     /// Finish only once the crew side has landed. The one-runloop hop comes with the pattern
     /// from navigate: `phase` has just been written, and the view needs to observe it before the
     /// HUD is torn out from under the dialog that triggered this.
-    private func finishOwnRideIfEnded() async {
+    func finishOwnRideIfEnded() async {
         guard groupSession?.phase == .ended else { return }
         await withCheckedContinuation { continuation in
             DispatchQueue.main.async { continuation.resume() }

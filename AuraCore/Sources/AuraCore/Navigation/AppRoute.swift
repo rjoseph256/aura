@@ -51,13 +51,15 @@ public enum AppRoute: Sendable {
         return beneath + stack(for: link)
     }
 
-    /// The path after entering a crew ride from the join screen on top of `path`. That screen goes,
-    /// and so does any crew ride beneath it: a rider is in one at a time.
-    public static func entering(_ entry: GroupRideEntry, from path: [AppRoute]) -> [AppRoute] {
-        path.dropLast().filter {
-            if case .groupRide = $0 { return false }
-            return true
-        } + [.groupRide(entry)]
+    /// `path` without the join screen on top of it and without any crew ride beneath: a rider is in
+    /// one crew ride at a time, so entering another starts from here.
+    public static func leavingCrew(_ path: [AppRoute]) -> [AppRoute] {
+        path.dropLast().filter { !$0.isCrewRide }
+    }
+
+    public var isCrewRide: Bool {
+        if case .groupRide = self { return true }
+        return false
     }
 }
 

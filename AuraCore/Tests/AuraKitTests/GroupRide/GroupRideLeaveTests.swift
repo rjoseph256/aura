@@ -135,4 +135,81 @@ struct GroupRideLeaveTests {
         await until { guest.pending.isEmpty }
         #expect(guest.backend.store.endLeaveCallCount == PendingLeaves.maxAttempts)
     }
+
+    @Test func aLeaveTheServerAlreadyHasIsWaitedForBeforeRejoining() async throws {
+        let guest = try await guest()
+        let landed = AsyncGate()
+        guest.backend.store.beforeLeaveLands = { await landed.wait() }
+        guest.session.leave()
+        await until { guest.backend.store.endLeaveCallCount == 1 }
+
+        let again = GroupRideSession(backend: guest.backend, transport: InMemoryRideSessionTransport(),
+                                     displayNameProvider: { "Sara" }, pendingLeaves: guest.pending)
+        let joins = guest.backend.store.joinCallCount
+        let joining = Task { await again.join(code: guest.code) }
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(guest.backend.store.joinCallCount == joins, "joined while the leave was still out")
+        landed.open()
+        await joining.value
+        #expect(again.phase == .riding)
+        #expect(guest.isMember, "the late leave removed a rider who had come back")
+    }
+
+    @Test func aWaitingLeaveIsNotSentForAnotherAccount() async throws {
+        let guest = try await guest()
+        let left = try #require(guest.session.selfUserID)
+        let rideID = try #require(guest.session.rideID)
+        guest.backend.store.forceLeaveError = .connectionFailed
+        guest.session.leave()
+        await until { guest.backend.store.endLeaveCallCount >= 1 }
+
+        try await guest.backend.signIn(idToken: "o", nonce: "n", displayName: "Other")
+        let other = try #require(guest.backend.cachedUserID)
+        _ = try await guest.backend.joinRide(code: guest.code)
+        guest.backend.store.forceLeaveError = nil
+        await until { guest.pending.isEmpty }
+        #expect(guest.backend.store.members[rideID]?.contains(other) == true)
+        #expect(guest.backend.store.members[rideID]?.contains(left) == true)
+    }
+
+    @Test func aLateStatusAnswerDoesNotUndoLeaving() async throws {
+        let guest = try await guest()
+        let asked = AsyncGate()
+        let answer = AsyncGate()
+        guest.backend.store.beforeStatusReturns = { asked.open(); await answer.wait() }
+        let reconcile = Task { await guest.session.reconcileFromStatus() }
+        await asked.wait()
+        guest.session.leave()
+        answer.open()
+        await reconcile.value
+        #expect(guest.session.phase == .ended)
+    }
+
+    /// The host leaving hands a member the ride. A member's exit still only leaves it.
+    @Test func leavingAfterBeingPromotedDoesNotEndTheRideForEveryone() async throws {
+        let guest = try await guest()
+        let rideID = try #require(guest.session.rideID)
+        let ride = try #require(guest.backend.store.rides[rideID])
+        guest.backend.store.rides[rideID] = ride.replacing(hostID: try #require(guest.session.selfUserID))
+        await guest.session.reconcileFromStatus()
+        #expect(guest.session.isHost)
+        guest.session.leave()
+        await until { !guest.isMember }
+        #expect(guest.backend.store.rides[rideID]?.status == .active)
+    }
+
+    @Test func aDroppedLobbySessionGoesAway() async throws {
+        let backend = InMemoryGroupRideBackend()
+        try await backend.signIn(idToken: "h", nonce: "n", displayName: "Mike")
+        var session: GroupRideSession? = GroupRideSession(
+            backend: backend, transport: InMemoryRideSessionTransport(), displayNameProvider: { "Mike" },
+            lobbyPollInterval: .milliseconds(20))
+        await session?.create(route: nil)
+        await session?.beginLiveSession()
+        weak let dropped = session
+        session = nil
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while dropped != nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(dropped == nil)
+    }
 }

@@ -9,7 +9,12 @@ final class AppRouter {
     /// The app's single navigation stack, bound by the NavigationStack in RootView. There is
     /// no tab bar — History and Settings are pushed routes reached from the Home control
     /// cluster, so the always-present Home dashboard sheet never buries navigation chrome.
-    var path: [AppRoute] = []
+    var path: [AppRoute] = [] {
+        didSet {
+            // However a crew ride's screen goes away, the rider is no longer in that ride.
+            if let openCrewRide, !path.contains(where: \.isCrewRide) { openCrewRide.leave() }
+        }
+    }
 
     /// The ride being recorded, or nil. Written by both HUDs alongside their existing
     /// lifecycle edges.
@@ -31,6 +36,9 @@ final class AppRouter {
         guard let crewSession, crewSession.phase == .lobby || crewSession.phase == .riding else { return nil }
         return crewSession
     }
+
+    /// The open crew ride has started, or any ride is being recorded. Its screen must stay.
+    var isRideUnderWay: Bool { isRideActive || openCrewRide?.phase == .riding }
 
     func push(_ route: AppRoute) { path.append(route) }
     func pop() { if !path.isEmpty { path.removeLast() } }
@@ -96,14 +104,26 @@ final class AppRouter {
     /// clean stack via `resumePendingGroupRide()`. A crew ride still open underneath is left
     /// first; the join screen has asked the rider by then.
     func replaceTopWithGroupRide(_ entry: GroupRideEntry) {
-        if checkSignedIn() {
-            openCrewRide?.leave()
+        // The ride beneath can have started while the join screen was up. Replacing it would
+        // tear its screen down and lose the recording, so go back to it.
+        guard !isRideUnderWay else { closeJoinScreen(); return }
+        let isSignedIn = checkSignedIn()
+        guard isSignedIn || pendingSignIn == nil else { return }
+        openCrewRide?.leave()
+        let beneath = AppRoute.leavingCrew(path)
+        if isSignedIn {
             crewRideNumber += 1
-            path = AppRoute.entering(entry, from: path)
-        } else if pendingSignIn == nil {
+            path = beneath + [.groupRide(entry)]
+        } else {
             pendingSignIn = entry
-            pop()
+            path = beneath
         }
+    }
+
+    /// Back from the join screen to what it was opened over. Safe to call twice: a second pop would
+    /// take the crew ride's own screen away.
+    func closeJoinScreen() {
+        if case .joinRide = path.last { pop() }
     }
 
     /// Single-write top replacement for transient screens with no auth gate (the join screen).

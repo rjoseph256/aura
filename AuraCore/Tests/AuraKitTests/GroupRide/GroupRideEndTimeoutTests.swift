@@ -178,14 +178,6 @@ struct GroupRideEndTimeoutTests {
         #expect(s.endFailed == false)                  // cleared on the successful finish
     }
 
-    @Test func memberEndTimeoutSetsEndFailed() async throws {
-        let (s, backend) = try await ridingHost()
-        backend.store.hangEndLeave = true
-        await s.endAsMember()
-        #expect(s.endFailed == true)
-        #expect(s.isEnding == false)
-    }
-
     @Test func isEndingIsTrueWhileInFlight() async throws {
         // Non-instant sleep so the timeout doesn't fire; entry signal proves isEnding was set.
         let entered = AsyncGate()
@@ -218,7 +210,7 @@ struct GroupRideEndTimeoutTests {
         // and a late Retry has nothing to replay.
         let (s, backend) = try await ridingHost()
         backend.store.hangEndLeave = true
-        await s.endAsMember()
+        await s.end()
         #expect(s.endFailed == true)
         backend.store.hangEndLeave = false
         s.leave()

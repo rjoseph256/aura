@@ -105,6 +105,49 @@ final class JoinLinkUITests: XCTestCase {
         assertLobbyIsIntact(app)
     }
 
+    /// The ride beneath the join screen starts: the rider is taken back to it, because it records
+    /// and shares from that moment.
+    @MainActor
+    func testRideStartingBehindTheJoinScreenComesForward() throws {
+        let app = launchDemo(["-auraDemoRemoteStart"])
+        openOwnLobby(app)
+        XCTAssertTrue(app.buttons["Start riding"].waitForExistence(timeout: 10), "lobby missing")
+        try openLink("aura://join?code=7K2Q9FX3")
+        let join = app.buttons["Join"]
+        XCTAssertTrue(join.waitForExistence(timeout: 10), "the link did not open the join screen")
+        join.tap()
+        XCTAssertTrue(app.alerts["Leave your current crew ride?"].waitForExistence(timeout: 5))
+
+        let ride = RideScreen(app: app)
+        XCTAssertTrue(ride.pauseControl.waitForExistence(timeout: 30), "the started ride is not on screen")
+        XCTAssertTrue(ride.pauseControl.isHittable, "something covers the started ride")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "the question outlived the join screen")
+        XCTAssertFalse(join.exists)
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(ride.pauseControl.isHittable, "the ride screen did not stay")
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// A lobby has no silent way out: no Back, and a host with others in the ride is asked.
+    @MainActor
+    func testHostIsAskedBeforeLeavingALobbyWithOthers() throws {
+        let app = launchIntoLobby()
+        XCTAssertFalse(app.navigationBars.buttons["Back"].exists)
+        app.navigationBars.buttons["Leave"].tap()
+        let alert = app.alerts["Leave this crew ride?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "no question before leaving")
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        alert.buttons["Stay"].tap()
+        assertLobbyIsIntact(app)
+        app.navigationBars.buttons["Leave"].tap()
+        alert.buttons["Leave"].tap()
+        XCTAssertTrue(HomeScreen(app: app).whereTo.waitForExistence(timeout: 10), "leaving did not go Home")
+    }
+
     // MARK: - Helpers
 
     private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
@@ -112,23 +155,33 @@ final class JoinLinkUITests: XCTestCase {
     /// Starts a demo crew ride and waits for all three demo riders.
     @MainActor
     private func launchIntoLobby() -> XCUIApplication {
+        let app = launchDemo(["-auraDemoCrew"])
+        openOwnLobby(app)
+        XCTAssertTrue(lastRider(app).waitForExistence(timeout: 30), "the demo crew did not arrive")
+        return app
+    }
+
+    @MainActor
+    private func launchDemo(_ options: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [
             "-auraDidCompleteOnboarding", "YES",
             XCUIApplication.ephemeralStoreFlag,
             "-crewDisplayName", "Jamie",
-            "-auraDemoGroupRides", "-auraDemoCrew"]
+            "-auraDemoGroupRides"] + options
         app.launch()
         let allow = springboard.buttons["Allow While Using App"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
+        return app
+    }
 
+    @MainActor
+    private func openOwnLobby(_ app: XCUIApplication) {
         let crew = HomeScreen(app: app).joinRideButton
         XCTAssertTrue(crew.waitForExistence(timeout: 10), "Crew button missing on Home")
         if !crew.isHittable { app.swipeUp() }
         crew.tap()
         app.buttons["crew.startOpenRide"].tap()
-        XCTAssertTrue(lastRider(app).waitForExistence(timeout: 30), "the demo crew did not arrive")
-        return app
     }
 
     @MainActor

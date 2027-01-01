@@ -25,6 +25,8 @@ struct GroupLobbyView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
+    @State private var isAskingToLeave = false
+
     /// Rows built from `session.peers` plus the session's one identity bundle — the lobby
     /// derives nothing itself (ROH-228). `DisplayName.forDisplay` never returns "" (it falls
     /// back to "Rider"), so an unresolved name is detected with `normalized == nil`, and the
@@ -95,6 +97,30 @@ struct GroupLobbyView: View {
         // roster shows everyone who has already joined. beginLiveSession is idempotent, so
         // the later `.riding` `.task` calling it again is a safe no-op.
         .task { await session.beginLiveSession() }
+        // No Back: going back would leave the ride without saying so. A guest has Leave below.
+        .navigationBarBackButtonHidden(true)
+        .swipeBackEnabled(false)
+        .toolbar {
+            if session.isHost {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Leave") {
+                        if rows.count > 1 { isAskingToLeave = true } else { leave() }
+                    }
+                    .foregroundStyle(AuraTheme.textSecondary)
+                }
+            }
+        }
+        .alert("Leave this crew ride?", isPresented: $isAskingToLeave) {
+            Button("Leave", role: .destructive) { leave() }
+            Button("Stay", role: .cancel) {}
+        } message: {
+            Text("The others stay in it, and one of them becomes the host.")
+        }
+    }
+
+    private func leave() {
+        session.leave()
+        router.pop()
     }
 
     // MARK: - Header
@@ -279,10 +305,7 @@ struct GroupLobbyView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Waiting for \(hostName) to start the ride")
 
-            Button("Leave") {
-                session.leave()
-                router.pop()
-            }
+            Button("Leave") { leave() }
             .buttonStyle(.ctaTertiary)
         }
     }

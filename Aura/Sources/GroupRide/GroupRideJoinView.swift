@@ -109,6 +109,13 @@ struct GroupRideJoinView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // The crew ride this screen was opened over has started. It records and shares from that
+        // moment, so the rider goes back to it instead of looking at a code form.
+        .onChange(of: router.isRideUnderWay) { _, isUnderWay in
+            guard isUnderWay else { return }
+            entryAwaitingLeave = nil
+            router.closeJoinScreen()
+        }
         .alert("Leave your current crew ride?", isPresented: isAskingToLeave,
                presenting: entryAwaitingLeave) { entry in
             Button("Leave", role: .destructive) { router.replaceTopWithGroupRide(entry) }
@@ -248,9 +255,10 @@ struct GroupRideJoinView: View {
 
     private func enter(_ entry: GroupRideEntry) {
         isFocused = false
+        guard !router.isRideUnderWay else { router.closeJoinScreen(); return }
         if let open = router.openCrewRide {
             if case let .join(code) = entry, code == open.joinCode {
-                router.pop()   // already in this one: back to it
+                router.closeJoinScreen()   // already in this one: back to it
             } else {
                 entryAwaitingLeave = entry
             }
