@@ -74,16 +74,16 @@ struct PauseRemindersRow: View {
     private var detail: String {
         switch status {
         case .denied:
-            return "Off. Aura can't remind you when a paused ride is still paused."
+            return "Off. \(AppName.display) can't remind you when a paused ride is still paused."
         // `.provisional` (quiet, no alert/sound) and `.ephemeral` (App Clips) are grouped with
         // `.authorized` rather than given their own copy: this app's own request only ever asks
         // for `[.alert, .sound]` and Aura isn't distributed as an App Clip, so neither is
         // reachable through anything this row's own permission ask does. Handled here anyway so
         // the switch stays exhaustive and correct if that ever changes.
         case .authorized, .provisional, .ephemeral:
-            return "On. Aura reminds you if a paused ride stays paused."
+            return "On. \(AppName.display) reminds you if a paused ride stays paused."
         default:
-            return "Aura asks when you start a ride."
+            return "\(AppName.display) asks when you start a ride."
         }
     }
 }

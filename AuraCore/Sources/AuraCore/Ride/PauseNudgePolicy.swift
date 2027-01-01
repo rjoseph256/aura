@@ -40,16 +40,16 @@ public enum PauseNudgePolicy {
     /// hasn't recorded anything since you paused 45 minutes ago" is true of a live pause and of
     /// a dead process alike, and it points at the thing the rider actually cares about.
     public static let rungs: [Rung] = [
-        Rung(after: 600, identifier: "pause.nudge.1", title: "Aura isn't recording",
-             body: "Aura hasn't recorded anything since you paused 10 minutes ago."),
-        Rung(after: 1500, identifier: "pause.nudge.2", title: "Aura isn't recording",
-             body: "Aura hasn't recorded anything since you paused 25 minutes ago."),
-        Rung(after: 2700, identifier: "pause.nudge.3", title: "Aura isn't recording",
-             body: "Aura hasn't recorded anything since you paused 45 minutes ago."),
-        Rung(after: 4500, identifier: "pause.nudge.4", title: "Aura isn't recording",
-             body: "Aura hasn't recorded anything since you paused 75 minutes ago."),
-        Rung(after: 7200, identifier: "pause.nudge.5", title: "Aura isn't recording",
-             body: "Aura hasn't recorded anything since you paused 2 hours ago.")
+        Rung(after: 600, identifier: "pause.nudge.1", title: "\(AppName.display) isn't recording",
+             body: "\(AppName.display) hasn't recorded anything since you paused 10 minutes ago."),
+        Rung(after: 1500, identifier: "pause.nudge.2", title: "\(AppName.display) isn't recording",
+             body: "\(AppName.display) hasn't recorded anything since you paused 25 minutes ago."),
+        Rung(after: 2700, identifier: "pause.nudge.3", title: "\(AppName.display) isn't recording",
+             body: "\(AppName.display) hasn't recorded anything since you paused 45 minutes ago."),
+        Rung(after: 4500, identifier: "pause.nudge.4", title: "\(AppName.display) isn't recording",
+             body: "\(AppName.display) hasn't recorded anything since you paused 75 minutes ago."),
+        Rung(after: 7200, identifier: "pause.nudge.5", title: "\(AppName.display) isn't recording",
+             body: "\(AppName.display) hasn't recorded anything since you paused 2 hours ago.")
     ]
 
     public static var allIdentifiers: [String] { rungs.map(\.identifier) }

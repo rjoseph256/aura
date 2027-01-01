@@ -199,7 +199,11 @@ struct HomeView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 greetingLine
-                Text("Aura").font(AuraTheme.Typography.metricBrand(brandSize)).foregroundStyle(AuraTheme.textPrimary)
+                Text(AppName.display)
+                    .font(AuraTheme.Typography.metricBrand(brandSize))
+                    .foregroundStyle(AuraTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             Spacer()
             headerControls

@@ -1,4 +1,5 @@
 import SwiftUI
+import AuraCore
 import AuraKit
 
 /// Shown when the rider tries to start a ride without location permission. Explains why
@@ -14,7 +15,7 @@ struct LocationPermissionView: View {
                 .foregroundStyle(AuraTheme.accent)
             Text("Location needed to ride")
                 .font(.title2.weight(.bold)).foregroundStyle(AuraTheme.textPrimary)
-            Text("Aura records your route and follows you on the map. Turn on location access in Settings to start a ride.")
+            Text("\(AppName.display) records your route and follows you on the map. Turn on location access in Settings to start a ride.")
                 .font(.subheadline).foregroundStyle(AuraTheme.textSecondary)
                 .multilineTextAlignment(.center)
             Button("Open Settings") { onOpenSettings() }

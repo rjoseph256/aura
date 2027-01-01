@@ -35,9 +35,9 @@ public enum UnfinishedRideCopy {
                                      calendar: Calendar = .current) -> String {
         let tail = "Deleting removes it from all your devices."
         guard let when = timestamp(checkpointedAt, relativeTo: now, calendar: calendar) else {
-            return "Aura never recorded this ride's end, so anything after the last pause wasn't saved. \(tail)"
+            return "\(AppName.display) never recorded this ride's end, so anything after the last pause wasn't saved. \(tail)"
         }
-        return "Aura recorded this ride up to \(when). Anything after that wasn't saved. \(tail)"
+        return "\(AppName.display) recorded this ride up to \(when). Anything after that wasn't saved. \(tail)"
     }
 
     /// One spoken string. A VoiceOver user handed the same caption as a finished ride has not
