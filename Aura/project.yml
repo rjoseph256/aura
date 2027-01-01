@@ -3,6 +3,11 @@ options:
   bundleIdPrefix: com.rohunjoseph
   deploymentTarget:
     iOS: "26.0"
+  # The generated project is not in git, so its lockfile isn't either, and a fresh clone used to
+  # resolve whatever was newest. On 2027-01-01 that stopped working: swift-issue-reporting 2.1.2
+  # clashes with xctest-dynamic-overlay. Aura/Package.resolved holds the versions the phones run.
+  # To update: resolve in Xcode, build, then copy the project's Package.resolved back over it.
+  postGenCommand: mkdir -p Aura.xcodeproj/project.xcworkspace/xcshareddata/swiftpm && cp Package.resolved Aura.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 packages:
   AuraCore:
     path: ../AuraCore
