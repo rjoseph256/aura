@@ -280,10 +280,8 @@ struct GroupLobbyView: View {
             .accessibilityLabel("Waiting for \(hostName) to start the ride")
 
             Button("Leave") {
-                Task {
-                    await session.leave()
-                    router.pop()
-                }
+                session.leave()
+                router.pop()
             }
             .buttonStyle(.ctaTertiary)
         }

@@ -1,0 +1,138 @@
+import Testing
+import Foundation
+import AuraCore
+@testable import AuraKit
+
+/// Leaving a crew takes effect on the phone at once; telling the server is retried behind it.
+@MainActor
+struct GroupRideLeaveTests {
+    @MainActor private struct Guest {
+        let session: GroupRideSession
+        let backend: InMemoryGroupRideBackend
+        let transport: InMemoryRideSessionTransport
+        let pending: PendingLeaves
+        let code: JoinCode
+        var isMember: Bool {
+            guard let rideID = session.rideID, let me = session.selfUserID else { return false }
+            return backend.store.members[rideID]?.contains(me) == true
+        }
+    }
+
+    /// A guest in a host's ride. `retrySleep` is the wait between two tries at the server.
+    private func guest(retrySleep: (@Sendable (Duration) async throws -> Void)? = nil) async throws -> Guest {
+        let hostBackend = InMemoryGroupRideBackend()
+        try await hostBackend.signIn(idToken: "h", nonce: "n", displayName: "Mike")
+        let host = GroupRideSession(backend: hostBackend, transport: InMemoryRideSessionTransport(),
+                                    displayNameProvider: { "Mike" })
+        await host.create(route: nil)
+        await host.startRiding()
+        let code = try #require(host.joinCode)
+
+        let backend = InMemoryGroupRideBackend(sharing: hostBackend)
+        try await backend.signIn(idToken: "g", nonce: "n", displayName: "Sara")
+        let transport = InMemoryRideSessionTransport()
+        let pending = PendingLeaves(sleep: retrySleep ?? { _ in await Task.yield() })
+        let session = GroupRideSession(backend: backend, transport: transport,
+                                       displayNameProvider: { "Sara" }, pendingLeaves: pending)
+        await session.join(code: code)
+        #expect(session.phase == .riding)
+        return Guest(session: session, backend: backend, transport: transport, pending: pending, code: code)
+    }
+
+    private func move(_ session: GroupRideSession, sink: (any GroupLocationSink)?, at seconds: Double) async {
+        let date = Date(timeIntervalSince1970: seconds)
+        sink?.locationDidUpdate(coordinate: Coordinate(latitude: 1, longitude: 1),
+                                progressMeters: 0, speed: 5, at: date)
+        await session.tick(now: RideInstant(date: date, monotonicSeconds: seconds))
+    }
+
+    private func until(_ condition: () -> Bool) async {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while !condition(), ContinuousClock.now < deadline { await Task.yield() }
+    }
+
+    @Test func leavingStopsSharingEvenWhenTheServerCannotBeReached() async throws {
+        let guest = try await guest()
+        // The ride screen keeps the sink it was handed at the start, so hold on to it here too.
+        let sink = guest.session.locationSink
+        await move(guest.session, sink: sink, at: 1000)
+        #expect(guest.transport.publishedBatches.count == 1)
+
+        guest.backend.store.forceLeaveError = .connectionFailed
+        guest.session.leave()
+        #expect(guest.session.phase == .ended)
+        await move(guest.session, sink: sink, at: 2000)
+        #expect(guest.transport.publishedBatches.count == 1, "a position went out after leaving")
+    }
+
+    @Test func pointsWaitingToGoOutAreDroppedOnLeave() async throws {
+        let guest = try await guest()
+        let sink = guest.session.locationSink
+        sink?.locationDidUpdate(coordinate: Coordinate(latitude: 1, longitude: 1),
+                                progressMeters: 0, speed: 5, at: Date(timeIntervalSince1970: 1000))
+        guest.session.leave()
+        await guest.session.tick(now: RideInstant(date: Date(timeIntervalSince1970: 1001), monotonicSeconds: 1001))
+        #expect(guest.transport.publishedBatches.isEmpty)
+    }
+
+    @Test func leaveIsRetriedUntilTheServerHasIt() async throws {
+        let guest = try await guest()
+        guest.backend.store.forceLeaveError = .connectionFailed
+        guest.session.leave()
+        await until { guest.backend.store.endLeaveCallCount >= 3 }
+        #expect(guest.isMember)
+        guest.backend.store.forceLeaveError = nil
+        await until { !guest.isMember }
+        #expect(!guest.isMember)
+        await until { guest.pending.isEmpty }
+        #expect(guest.pending.isEmpty)
+    }
+
+    @Test func alreadyGoneCountsAsLeft() async throws {
+        let guest = try await guest()
+        guest.backend.store.forceLeaveError = .notMember
+        guest.session.leave()
+        await until { guest.pending.isEmpty }
+        #expect(guest.pending.isEmpty)
+        #expect(guest.backend.store.endLeaveCallCount == 1)
+    }
+
+    @Test func rejoiningCancelsAWaitingLeave() async throws {
+        // Parked between two tries: the next one would remove a rider who is back in the ride.
+        let guest = try await guest(retrySleep: { _ in try await Task.sleep(for: .seconds(1000)) })
+        guest.backend.store.forceLeaveError = .connectionFailed
+        guest.session.leave()
+        await until { guest.backend.store.endLeaveCallCount == 1 }
+
+        let again = GroupRideSession(backend: guest.backend, transport: InMemoryRideSessionTransport(),
+                                     displayNameProvider: { "Sara" }, pendingLeaves: guest.pending)
+        await again.join(code: guest.code)
+        #expect(again.phase == .riding)
+        #expect(guest.pending.isEmpty)
+        #expect(guest.backend.store.endLeaveCallCount == 1)
+    }
+
+    @Test func aFailedRejoinPutsTheLeaveBack() async throws {
+        let guest = try await guest(retrySleep: { _ in try await Task.sleep(for: .seconds(1000)) })
+        guest.backend.store.forceLeaveError = .connectionFailed
+        guest.session.leave()
+        await until { guest.backend.store.endLeaveCallCount == 1 }
+
+        guest.backend.store.forceJoinError = .connectionFailed
+        guest.backend.store.forceLeaveError = nil
+        let again = GroupRideSession(backend: guest.backend, transport: InMemoryRideSessionTransport(),
+                                     displayNameProvider: { "Sara" }, pendingLeaves: guest.pending)
+        await again.join(code: guest.code)
+        #expect(again.phase == .joinFailed)
+        await until { !guest.isMember }
+        #expect(!guest.isMember)
+    }
+
+    @Test func aRefusingServerIsNotAskedForever() async throws {
+        let guest = try await guest()
+        guest.backend.store.forceLeaveError = .notAuthenticated
+        guest.session.leave()
+        await until { guest.pending.isEmpty }
+        #expect(guest.backend.store.endLeaveCallCount == PendingLeaves.maxAttempts)
+    }
+}

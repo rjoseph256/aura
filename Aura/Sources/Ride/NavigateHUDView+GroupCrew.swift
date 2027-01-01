@@ -132,7 +132,7 @@ extension NavigateHUDView {
     /// `endRide()`, so the rider keeps navigating regardless of whether the crew-side leave
     /// has landed yet.
     func leaveCrewKeepRiding() {
-        Task { await groupSession?.leave() }
+        groupSession?.leave()
     }
 
     /// Member choosing "End ride": leave the crew first (remove self), then finish the ride

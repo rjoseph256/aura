@@ -25,9 +25,9 @@ public final class GroupRideSession {
         case idle, lobby, riding, ended, routeUnavailable, createFailed, needsDisplayName, joinFailed
     }
 
-    /// Which end/leave the caller intends — drives whether the rider waits on it (and sees
-    /// pending/timeout feedback) or it's fire-and-forget (keep-riding leave).
-    public enum FinishIntent: Sendable, Equatable { case hostEnd, memberEnd, memberLeave }
+    /// Which end the caller is waiting on, with pending and timeout feedback. Leaving is not one
+    /// of them: it takes effect at once (`leave()`).
+    public enum FinishIntent: Sendable, Equatable { case hostEnd, memberEnd }
 
     public private(set) var phase: Phase = .idle
     public private(set) var isHost: Bool = false
@@ -82,6 +82,7 @@ public final class GroupRideSession {
     private let backend: any GroupRideBackend
     private let transport: any RideSessionTransport
     private let displayNameProvider: @Sendable () -> String
+    private let pendingLeaves: PendingLeaves
     private let cadence: LiveShareCadence
     /// How long a waited-on end/leave may hang before it's treated as a transient failure
     /// (surfaces `endFailed`). Injected (defaulted) so tests drive the timeout deterministically.
@@ -165,10 +166,12 @@ public final class GroupRideSession {
                 entryTimeout: Duration = .seconds(10),
                 lobbyPollInterval: Duration = .seconds(4),
                 sleep: (@Sendable (Duration) async throws -> Void)? = nil,
-                pollSleep: (@Sendable (Duration) async throws -> Void)? = nil) {
+                pollSleep: (@Sendable (Duration) async throws -> Void)? = nil,
+                pendingLeaves: PendingLeaves? = nil) {
         self.backend = backend
         self.transport = transport
         self.displayNameProvider = displayNameProvider
+        self.pendingLeaves = pendingLeaves ?? .shared
         self.cadence = cadence
         self.endTimeout = endTimeout
         self.entryTimeout = entryTimeout            // stored property lands in Task 4; add both
@@ -442,6 +445,8 @@ extension GroupRideSession {
         defer { isEntering = false }
         entryFailureReason = nil
         phase = .idle
+        // Coming back to a ride whose leave is still being retried: that retry must not land now.
+        let interruptedLeave = await pendingLeaves.cancel(code: code)
         let resolvedSelfUserID: UUID
         let joined: JoinedRide
         do {
@@ -453,6 +458,7 @@ extension GroupRideSession {
         } catch {
             entryFailureReason = EntryFailure.isConnectionFailure(error) ? .connectionFailed : .rejected
             phase = .joinFailed
+            if let interruptedLeave { pendingLeaves.add(interruptedLeave) }
             return
         }
         // Three-way, and the two failure-looking cases must NOT be collapsed (ROH-114).
@@ -524,35 +530,33 @@ extension GroupRideSession {
 
     public func endAsMember() async { await finishRide(.memberEnd) }
 
-    public func leave() async { await finishRide(.memberLeave) }
+    /// Leaves the crew. On this phone it is done when this returns: sharing has stopped and the
+    /// live layer is gone. `PendingLeaves` tells the server, however long that takes, so a rider
+    /// without signal is not still on the crew's map. The rider's own recording is not touched.
+    public func leave() {
+        rideSession?.stopSharing()
+        phase = .ended
+        teardownLive(rideSession)
+        guard let rideID, let joinCode else { return }
+        pendingLeaves.add(.init(rideID: rideID, code: joinCode, backend: backend))
+    }
 
     /// Ends (host) or leaves (member) the ride without ever faking success. `.ended` is set only
     /// when the server confirms, or when the server says the caller is already gone
-    /// (`.notHost`/`.notMember`). Waited-on paths (`.hostEnd`/`.memberEnd`) show a pending state
-    /// and, on a hang past `endTimeout` or any transient throw, surface `endFailed` (the Retry
-    /// chip) while keeping the chrome. A keep-riding leave (`.memberLeave`) is fire-and-forget:
-    /// no pending state, no chip — the rider keeps navigating solo regardless (D10).
+    /// (`.notHost`/`.notMember`). Shows a pending state and, on a hang past `endTimeout` or any
+    /// transient throw, surfaces `endFailed` (the Retry chip) while keeping the chrome.
     private func finishRide(_ intent: FinishIntent) async {
         guard let rideID else { phase = .ended; teardownLive(rideSession); return }
-        let leaveOnly = (intent != .hostEnd)
-        let showsFeedback = (intent != .memberLeave)
-        if showsFeedback, isEnding { return }   // re-entrancy guard for waited-on paths
-        // Only a waited-on path owns the retry latches. A fire-and-forget `memberLeave` must NOT
-        // clobber `finishIntent`/`endFailed`/`pendingEnd` left by a prior host/member end — else a
-        // later Retry would replay the wrong (keep-riding) intent and could yank a still-riding
-        // member into the summary, or leave a dead chip.
-        if showsFeedback {
-            finishIntent = intent
-            endFailed = false
-            isEnding = true
-        }
-        defer { if showsFeedback { isEnding = false } }
+        guard !isEnding else { return }
+        finishIntent = intent
+        endFailed = false
+        isEnding = true
+        defer { isEnding = false }
         do {
             try await withTimeout(endTimeout, sleep: sleep) { [backend] in
-                if leaveOnly {
-                    try await backend.leaveRide(rideID: rideID)
-                } else {
-                    try await backend.endRide(rideID: rideID)
+                switch intent {
+                case .hostEnd: try await backend.endRide(rideID: rideID)
+                case .memberEnd: try await backend.leaveRide(rideID: rideID)
                 }
             }
             phase = .ended
@@ -562,10 +566,10 @@ extension GroupRideSession {
             phase = .ended
             teardownLive(rideSession)
         } catch {
-            // TimeoutError OR any transient throw. Only a waited-on path surfaces a retry, and
-            // only if the ride hasn't already ended out from under us (a racing wire `.rideEnded`
-            // / reconcile can flip `.ended` while we were suspended — don't relatch).
-            if showsFeedback, phase != .ended {
+            // TimeoutError OR any transient throw. Not if the ride has already ended out from
+            // under us (a racing wire `.rideEnded`, a reconcile or a leave can flip `.ended`
+            // while we were suspended — don't relatch).
+            if phase != .ended {
                 endFailed = true
                 pendingEnd = true
             }

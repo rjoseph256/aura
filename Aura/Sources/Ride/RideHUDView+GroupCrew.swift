@@ -43,7 +43,7 @@ extension RideHUDView {
     /// recording continues, so a transient failure is tolerable here in a way it is not above:
     /// this path never finishes the ride, so the rider keeps riding either way.
     func leaveCrewKeepRiding() {
-        Task { await groupSession?.leave() }
+        groupSession?.leave()
     }
 
     /// Member: leave the crew first, then finish — same ordering as the host path, so the ride

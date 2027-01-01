@@ -19,6 +19,7 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
         var forceStartError: GroupRideError?     // test spy
         var forceRosterError: GroupRideError?    // test spy
         var forceEndError: GroupRideError?       // test spy, one-shot: cleared on throw so a retry succeeds
+        var forceLeaveError: GroupRideError?     // test spy, stays set until cleared
         public var forceJoinError: GroupRideError?   // test spy; public — see type doc
         var hangEndLeave = false                          // test spy: park endRide/leaveRide until cancelled
         public var hangJoin = false   // test spy: park joinRide until cancelled; public — see type doc
@@ -139,6 +140,7 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
         store.endLeaveCallCount += 1
         store.onEndLeaveEntered?()
         if store.hangEndLeave { try await Task.sleep(for: .seconds(1000)) }
+        if let forced = store.forceLeaveError { throw forced }
         guard let uid = store.lock.withLock({ store.currentUserID }) else { throw GroupRideError.notAuthenticated }
         store.members[rideID]?.removeAll { $0 == uid }
         store.leaveCalled = true
