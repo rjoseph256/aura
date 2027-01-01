@@ -6,8 +6,10 @@
   <false/>
   <key>NSPrivacyTrackingDomains</key>
   <array/>
-  <!-- Group rides only: the crew name, the account id and the live positions go to Aura's
-       Supabase project. Solo rides stay on the phone and in the rider's own iCloud. -->
+  <!-- What Aura's own server keeps: group rides send the crew name, the account id and live
+       positions to Supabase. Solo rides are stored on the phone and in the rider's own iCloud,
+       but lookups during them send coordinates to Mapbox (routes, search, map), WeatherKit and
+       Overpass (nearby gems). Mapbox declares its own collection in its manifests. -->
   <key>NSPrivacyCollectedDataTypes</key>
   <array>
     <dict>
