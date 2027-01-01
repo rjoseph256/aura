@@ -114,7 +114,7 @@ to hold:
    `Puck2DConfiguration.makeDefault(showBearing:)`, which ships **three** stock
    images — `topImage`, `bearingImage` and `shadowImage`. A nil `topImage` falls
    back to Mapbox's blue dot drawn *over* the bearing image; the stock shadow disc
-   renders as a white halo bulging from behind the Aura triangle. All three sites
+   renders as a white halo bulging from behind the app's own triangle. All three sites
    therefore set `topImage`, `bearingImage` and `shadowImage(nil)`.
 2. **Paint order is shadow → bearing → top**, so the browse wedge draws *under* the
    core: its tip radius must exceed the core-plus-ring radius, on an oversized

@@ -1,8 +1,11 @@
-# Aura — project instructions
+# Sidetrack — project instructions
+
+The app was called Aura until 2027-01-01. Before renaming anything that still says Aura, read
+[docs/NAMING.md](docs/NAMING.md): some of those names hold riders' data and never change.
 
 ## Development flow: use the Linear board (required)
 
-Aura development runs through **Linear** — workspace **`linear.app/rohun`**, team
+Sidetrack development runs through **Linear** — workspace **`linear.app/rohun`**, team
 **Rohun** (`ROH`). Using and updating the board is part of the official development
 flow, not optional bookkeeping.
 

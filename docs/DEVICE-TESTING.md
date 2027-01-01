@@ -1,4 +1,4 @@
-# Aura device testing
+# Sidetrack device testing
 
 Everything below needs a real iPhone (and for some items, two). These are the checks the
 simulator and CI could not prove, collected from the ROADMAP device-verify lists for group
@@ -103,7 +103,7 @@ ride widget draws the real route thumbnail.
 
 ## 8. Group rides (two devices, two Apple IDs)
 
-This is Aura's signature surface, so give it the most attention. Device A signs in as rider 1,
+This is Sidetrack's signature surface, so give it the most attention. Device A signs in as rider 1,
 Device B as rider 2.
 
 1. Create and join. On A, plan a route and tap "Ride together," then share the 8-character code
