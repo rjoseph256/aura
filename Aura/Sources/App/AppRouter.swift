@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import AuraCore
+import AuraKit
 
 @Observable
 @MainActor
@@ -21,6 +22,16 @@ final class AppRouter {
     /// getter reads the tracked stored property.
     var isRideActive: Bool { activeRideID != nil }
 
+    /// The newest crew ride screen's session, set by `GroupRideFlowView`. Weak: the screen owns it.
+    @ObservationIgnored weak var crewSession: GroupRideSession?
+    /// Counts the crew rides entered from the join screen, so each gets a screen of its own.
+    private(set) var crewRideNumber = 0
+    /// The crew ride the rider is in right now, waiting or riding, or nil.
+    var openCrewRide: GroupRideSession? {
+        guard let crewSession, crewSession.phase == .lobby || crewSession.phase == .riding else { return nil }
+        return crewSession
+    }
+
     func push(_ route: AppRoute) { path.append(route) }
     func pop() { if !path.isEmpty { path.removeLast() } }
     func popToRoot() { path.removeAll() }
@@ -40,6 +51,11 @@ final class AppRouter {
     /// filled in; that screen's Join button goes through the group-ride auth gate.
     func handle(url: URL) {
         guard !isRideActive, let link = DeepLink.parse(url) else { return }
+        // A widget tap must not take a rider out of a crew that is waiting to start. A join link
+        // opens on top of the lobby, so it may pass.
+        if openCrewRide != nil {
+            guard case .join = link else { return }
+        }
         if case let .preview(place) = link { remember(place) }
         path = AppRoute.opening(link, from: path)
     }
@@ -61,6 +77,9 @@ final class AppRouter {
     func resumePendingGroupRide() {
         guard let entry = pendingSignIn else { return }
         pendingSignIn = nil
+        // Sign-in can finish after the rider has started a ride. Opening the crew ride on top
+        // would tear that ride's screen down and lose its recording.
+        guard !isRideActive else { return }
         push(.groupRide(entry))
     }
     func cancelPendingGroupRide() { pendingSignIn = nil }
@@ -74,14 +93,13 @@ final class AppRouter {
     /// here cannot race itself. When signed in, the current top (the entry screen) is replaced by
     /// `.groupRide` in a single assignment; back then returns home, not to the join screen. When
     /// signed out, the entry screen is popped and the intent stashed, so sign-in resumes onto a
-    /// clean stack via `resumePendingGroupRide()`.
+    /// clean stack via `resumePendingGroupRide()`. A crew ride still open underneath is left
+    /// first; the join screen has asked the rider by then.
     func replaceTopWithGroupRide(_ entry: GroupRideEntry) {
         if checkSignedIn() {
-            if path.isEmpty {
-                path = [.groupRide(entry)]
-            } else {
-                path[path.count - 1] = .groupRide(entry)
-            }
+            openCrewRide?.leave()
+            crewRideNumber += 1
+            path = AppRoute.entering(entry, from: path)
         } else if pendingSignIn == nil {
             pendingSignIn = entry
             pop()

@@ -46,6 +46,7 @@ struct GroupRideFlowView: View {
                 // with no tap. Retries go through their own buttons.
                 guard !didInvokeEntry else { return }
                 didInvokeEntry = true
+                router.crewSession = session
                 await invokeEntry()
             }
             .onChange(of: scenePhase) { _, newPhase in
