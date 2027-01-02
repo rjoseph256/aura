@@ -19,10 +19,15 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
         var forceStartError: GroupRideError?     // test spy
         var forceRosterError: GroupRideError?    // test spy
         var forceEndError: GroupRideError?       // test spy, one-shot: cleared on throw so a retry succeeds
+        var forceLeaveError: GroupRideError?     // test spy, stays set until cleared
         public var forceJoinError: GroupRideError?   // test spy; public — see type doc
         var hangEndLeave = false                          // test spy: park endRide/leaveRide until cancelled
         public var hangJoin = false   // test spy: park joinRide until cancelled; public — see type doc
         public var hangCreate = false   // test spy: park createRide until cancelled; public — see type doc
+        var beforeLeaveLands: (@Sendable () async -> Void)?    // test spy: holds a leave the server already has
+        var beforeStatusReturns: (@Sendable () async -> Void)?   // test spy: holds a status answer
+        var beforeStartReturns: (@Sendable () async -> Void)?    // test spy: holds a start answer
+        var beforeRosterReturns: (@Sendable () async -> Void)?   // test spy: holds a roster answer
         var onEndLeaveEntered: (@Sendable () -> Void)?    // test spy: fired when end/leave is entered
         var endLeaveCallCount = 0                          // test spy: how many times end/leave ran
         var rosterCallCount = 0   // test spy: how many times roster() ran
@@ -104,6 +109,7 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
     public func roster(rideID: UUID) async throws -> [RosterMember] {
         store.rosterCallCount += 1
         if let forced = store.forceRosterError { throw forced }
+        await store.beforeRosterReturns?()
         return (store.members[rideID] ?? []).map {
             RosterMember(userID: $0, displayName: store.names[$0] ?? "Rider",
                          role: $0 == store.rides[rideID]?.hostID ? .host : .member)
@@ -119,10 +125,12 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
         guard let ride = store.rides[rideID], ride.hostID == uid else { throw GroupRideError.notHost }
         guard ride.startedAt == nil, ride.endedAt == nil else { return }   // idempotent
         store.rides[rideID] = ride.replacing(startedAt: Date(timeIntervalSince1970: 10))
+        await store.beforeStartReturns?()
     }
 
     public func rideStatus(rideID: UUID) async throws -> RideLifecycleStatus {
         guard let ride = store.rides[rideID] else { throw GroupRideError.joinFailed }
+        await store.beforeStatusReturns?()
         return RideLifecycleStatus(hostID: ride.hostID, startedAt: ride.startedAt, endedAt: ride.endedAt)
     }
 
@@ -139,6 +147,8 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
         store.endLeaveCallCount += 1
         store.onEndLeaveEntered?()
         if store.hangEndLeave { try await Task.sleep(for: .seconds(1000)) }
+        if let forced = store.forceLeaveError { throw forced }
+        await store.beforeLeaveLands?()
         guard let uid = store.lock.withLock({ store.currentUserID }) else { throw GroupRideError.notAuthenticated }
         store.members[rideID]?.removeAll { $0 == uid }
         store.leaveCalled = true

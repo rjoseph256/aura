@@ -29,80 +29,6 @@ extension NavigateHUDView {
                                  selfProgress: selfProgressMeters, isImperial: settings.units == .imperial)
     }
 
-    /// Immediate acknowledgment that a waited-on end/leave is in flight (ROH-81). Styled
-    /// identically to `reconnectingPill`/`endFailedPill` so the crew chrome reads as one family.
-    /// Only shown for host-end / member-end (a keep-riding leave never sets `isEnding`), so the
-    /// "Ending…" wording is always accurate.
-    var endingPill: some View {
-        HStack(spacing: AuraTheme.Spacing.sm) {
-            ProgressView().controlSize(.small).tint(AuraTheme.accent)
-            Text("Ending…")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AuraTheme.textPrimary)
-        }
-        .padding(.horizontal, AuraTheme.Spacing.md)
-        .padding(.vertical, AuraTheme.Spacing.sm)
-        .mapChip(Capsule())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Ending the group ride")
-    }
-
-    /// The stacked crew status pills (ending / reconnecting / end-failed). Rendered tucked
-    /// under the turn-card banner (inside that top overlay's VStack), NOT as a top overlay of
-    /// their own — the always-present turn card is a higher-z overlay that was occluding them
-    /// there (ROH-81). At most one shows in practice (`endFailed` is only set after `isEnding`
-    /// clears).
-    @ViewBuilder
-    func groupStatusPills(_ groupSession: GroupRideSession) -> some View {
-        VStack(spacing: AuraTheme.Spacing.sm) {
-            if groupSession.isEnding {
-                endingPill
-            }
-            if !groupSession.isLive {
-                reconnectingPill
-            }
-            if groupSession.endFailed {
-                endFailedPill
-            }
-        }
-    }
-
-    var reconnectingPill: some View {
-        Label("Reconnecting…", systemImage: "wifi.exclamationmark")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(AuraTheme.textPrimary)
-            .padding(.horizontal, AuraTheme.Spacing.md)
-            .padding(.vertical, AuraTheme.Spacing.sm)
-            .mapChip(Capsule())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Reconnecting to the group ride")
-    }
-
-    /// Non-blocking affordance for a transient `end()`/`leave()` failure (ROH-68): the rider
-    /// stays on this HUD — `endRide()` is never called until the server confirms `.ended` —
-    /// so this chip is how they retry without losing their place. Styled identically to
-    /// `reconnectingPill` (same capsule/tokens) so the crew-chrome overlay reads as one
-    /// family of status pills; only its Retry action makes it interactive.
-    var endFailedPill: some View {
-        HStack(spacing: AuraTheme.Spacing.sm) {
-            Label("Couldn't end", systemImage: "exclamationmark.triangle")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AuraTheme.textPrimary)
-            Button("Retry") {
-                Task {
-                    await groupSession?.retryEndIfNeeded()
-                    await finishOwnRideIfEnded()
-                }
-            }
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(AuraTheme.accent)
-        }
-        .padding(.horizontal, AuraTheme.Spacing.md)
-        .padding(.vertical, AuraTheme.Spacing.sm)
-        .mapChip(Capsule())
-        .accessibilityElement(children: .contain)
-    }
-
     // MARK: - Group End / Leave
 
     /// True only when this HUD is hosting a live group ride AND the rider is that ride's
@@ -127,21 +53,17 @@ extension NavigateHUDView {
     }
 
     /// Member choosing "Leave crew": drop out of the crew (chrome dissolves via phase) but
-    /// keep navigating solo (D10). The ride itself is NOT ended. `leave()` can still fail
-    /// transiently here (setting `endFailed`), which is acceptable — this path never calls
-    /// `endRide()`, so the rider keeps navigating regardless of whether the crew-side leave
-    /// has landed yet.
+    /// keep navigating solo (D10). The ride itself is NOT ended. `leave()` takes effect at once;
+    /// the server is told behind it.
     func leaveCrewKeepRiding() {
-        Task { await groupSession?.leave() }
+        groupSession?.leave()
     }
 
-    /// Member choosing "End ride": leave the crew first (remove self), then finish the ride
-    /// — only once the leave is server-confirmed (`.ended`), mirroring the host path above.
+    /// Member choosing "End ride": leave the crew, then finish the ride. Unlike the host path
+    /// there is nothing to wait for: `leave()` stops sharing at once and cannot fail.
     func endRideAsMember() {
-        Task {
-            await groupSession?.endAsMember()
-            await finishOwnRideIfEnded()
-        }
+        groupSession?.leave()
+        Task { await finishOwnRideIfEnded() }
     }
 
     /// Finish the rider's own ride into the summary once the crew lifecycle call has landed
@@ -152,7 +74,7 @@ extension NavigateHUDView {
     /// the gap is harmless. (The end-not-ending device bug that motivated ROH-81's device pass
     /// was the HUD being rebuilt on the `.riding → .ended` transition — fixed separately in
     /// `GroupRideFlowView`; this deferral is belt-and-suspenders sequencing.)
-    private func finishOwnRideIfEnded() async {
+    func finishOwnRideIfEnded() async {
         guard groupSession?.phase == .ended else { return }
         await withCheckedContinuation { continuation in
             DispatchQueue.main.async { continuation.resume() }

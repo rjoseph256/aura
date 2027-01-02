@@ -16,6 +16,8 @@ import AuraKit
 ///   -auraDemoCreateHang      createRide parks the same way (create loading → connection)
 ///   -auraDemoCrew            after create, three riders join in-process a beat apart, so
 ///                            the lobby poll (ROH-227) fills the room live on the sim
+///   -auraDemoRemoteStart     the ride is started from elsewhere 20 s after the lobby opens:
+///                            on the backend first, then as an event on the live channel
 ///
 /// Caveat: the shared backend signs in asynchronously at first touch; a create/join within
 /// the first beat of process launch can race it and surface as a rejection — the sim driver
@@ -50,6 +52,23 @@ enum GroupRideDemoMode {
         }
         return backend
     }()
+
+    /// One transport per process, so a demo event reaches the session that subscribed.
+    static let transport = InMemoryRideSessionTransport()
+
+    private static var remoteStartScheduled = false
+
+    /// Starts the ride the way another phone's tap arrives here, without touching the session.
+    static func startRemotelyIfRequested(code: JoinCode) {
+        guard ProcessInfo.processInfo.arguments.contains("-auraDemoRemoteStart"), !remoteStartScheduled else { return }
+        remoteStartScheduled = true
+        Task {
+            try? await Task.sleep(for: .seconds(20))
+            guard let joined = try? await backend.joinRide(code: code) else { return }
+            try? await backend.startRide(rideID: joined.ride.id)
+            transport.emit(.rideStarted)
+        }
+    }
 
     /// Guards `startDemoCrewIfRequested` to fire once per process. `.lobby` can be re-entered
     /// (a phantom-start round trip lands back in `.lobby`), and without this latch a second

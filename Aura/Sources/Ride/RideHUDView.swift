@@ -327,6 +327,7 @@ private extension RideHUDView {
 
     var bottomCockpit: some View {
         VStack(spacing: AuraTheme.Spacing.sm) {
+            endStatus
             HStack {
                 Spacer()
                 ControlCluster(
@@ -339,7 +340,8 @@ private extension RideHUDView {
                     // recording (ROH-114).
                     onEndRide: {
                         if groupSession != nil { showGroupEndConfirm = true } else { showEndConfirm = true }
-                    })
+                    },
+                    isEndDisabled: groupSession?.isEnding == true)
             }
             .padding(.horizontal, AuraTheme.Spacing.lg)
 

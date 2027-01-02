@@ -99,9 +99,37 @@ struct AppRouteTests {
         #expect(AppRoute.stack(for: .preview(place(id))) == [.preview(place(id))])
     }
 
-    @Test func joinLinkWrapsInGroupRide() {
+    @Test func joinLinkOpensTheJoinScreenWithTheCode() {
         let code = JoinCode(rawValue: "7K2Q9FX3")!
-        #expect(AppRoute.stack(for: .join(code)) == [.groupRide(.join(code))])
+        #expect(AppRoute.stack(for: .join(code)) == [.joinRide(seed: "7K2Q9FX3")])
+    }
+
+    // MARK: opening(_:from:) — a link on top of whatever is already open
+
+    @Test func joinLinkKeepsTheScreensBeneathIt() {
+        let code = JoinCode(rawValue: "7K2Q9FX3")!
+        let lobby = AppRoute.groupRide(.create(route: nil, place: nil))
+        #expect(AppRoute.opening(.join(code), from: [lobby]) == [lobby, .joinRide(seed: "7K2Q9FX3")])
+    }
+
+    @Test func secondJoinLinkReplacesTheJoinScreen() {
+        let code = JoinCode(rawValue: "7K2Q9FX3")!
+        #expect(AppRoute.opening(.join(code), from: [.history, .joinRide(seed: "AB3KQ9RT")])
+                == [.history, .joinRide(seed: "7K2Q9FX3")])
+    }
+
+    @Test func leavingCrewDropsTheJoinScreenAndAnyCrewRide() {
+        let lobby = AppRoute.groupRide(.create(route: nil, place: nil))
+        let screen = AppRoute.joinRide(seed: "7K2Q9FX3")
+        #expect(AppRoute.leavingCrew([screen]).isEmpty)
+        #expect(AppRoute.leavingCrew([lobby, screen]).isEmpty)
+        #expect(AppRoute.leavingCrew([.history, lobby, screen]) == [.history])
+        #expect(AppRoute.leavingCrew([]).isEmpty)
+    }
+
+    @Test func otherLinksReplaceThePath() {
+        #expect(AppRoute.opening(.settings, from: [.history]) == [.settings])
+        #expect(AppRoute.opening(.home, from: [.history]).isEmpty)
     }
 
     // MARK: rideSummary

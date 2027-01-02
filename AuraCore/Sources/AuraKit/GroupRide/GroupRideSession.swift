@@ -25,10 +25,6 @@ public final class GroupRideSession {
         case idle, lobby, riding, ended, routeUnavailable, createFailed, needsDisplayName, joinFailed
     }
 
-    /// Which end/leave the caller intends — drives whether the rider waits on it (and sees
-    /// pending/timeout feedback) or it's fire-and-forget (keep-riding leave).
-    public enum FinishIntent: Sendable, Equatable { case hostEnd, memberEnd, memberLeave }
-
     public private(set) var phase: Phase = .idle
     public private(set) var isHost: Bool = false
     public private(set) var rideID: UUID?
@@ -82,6 +78,7 @@ public final class GroupRideSession {
     private let backend: any GroupRideBackend
     private let transport: any RideSessionTransport
     private let displayNameProvider: @Sendable () -> String
+    private let pendingLeaves: PendingLeaves
     private let cadence: LiveShareCadence
     /// How long a waited-on end/leave may hang before it's treated as a transient failure
     /// (surfaces `endFailed`). Injected (defaulted) so tests drive the timeout deterministically.
@@ -135,10 +132,8 @@ public final class GroupRideSession {
     public private(set) var hostID: UUID?
     /// A `startRiding()` the server hasn't confirmed yet — gates `retryStartIfNeeded()`.
     private var pendingStart = false
-    /// An `end()`/`leave()` the server hasn't confirmed yet — gates `retryEndIfNeeded()`.
+    /// An `end()` the server hasn't confirmed yet — gates `retryEndIfNeeded()`.
     private var pendingEnd = false
-    /// The intent of the in-flight/last end/leave, so `retryEndIfNeeded()` replays the same one.
-    private var finishIntent: FinishIntent = .hostEnd
     // TODO(backoff timer): production auto-retry. Spec calls for a session-held backoff
     // Task (2s, 4s, 8s, cap 8s) started when startFailed/endFailed first sets and cancelled
     // in teardownLive, driving retryStartIfNeeded()/retryEndIfNeeded(). Deferred: a real
@@ -165,10 +160,12 @@ public final class GroupRideSession {
                 entryTimeout: Duration = .seconds(10),
                 lobbyPollInterval: Duration = .seconds(4),
                 sleep: (@Sendable (Duration) async throws -> Void)? = nil,
-                pollSleep: (@Sendable (Duration) async throws -> Void)? = nil) {
+                pollSleep: (@Sendable (Duration) async throws -> Void)? = nil,
+                pendingLeaves: PendingLeaves? = nil) {
         self.backend = backend
         self.transport = transport
         self.displayNameProvider = displayNameProvider
+        self.pendingLeaves = pendingLeaves ?? .shared
         self.cadence = cadence
         self.endTimeout = endTimeout
         self.entryTimeout = entryTimeout            // stored property lands in Task 4; add both
@@ -208,6 +205,7 @@ public final class GroupRideSession {
         // Populate nameMap AND capture the roster so joined-but-not-yet-moving members
         // seed presence (they show in the lobby/roster before their first position).
         let members = await refreshRoster()
+        guard phase != .ended else { return }   // left or ended while the roster was loading
         let seedPeers = members.map {
             RidePeer(userID: $0.userID, displayName: $0.displayName, status: .awaiting)
         }
@@ -274,8 +272,10 @@ public final class GroupRideSession {
     /// Authoritative re-read used on connect and on foreground. Corrects a phantom optimistic
     /// transition and re-derives host identity (so a promoted host gains controls).
     public func reconcileFromStatus() async {
-        guard let rideID, let current = lifecyclePhase,
-              let status = try? await backend.rideStatus(rideID: rideID) else { return }
+        guard let rideID, lifecyclePhase != nil,
+              let status = try? await backend.rideStatus(rideID: rideID),
+              // Read after the answer is in: the rider may have left while it was on its way.
+              let current = lifecyclePhase, current != .ended else { return }
         hostID = status.hostID
         if let selfUserID { isHost = (status.hostID == selfUserID) }
         applyLifecyclePhase(authoritativePhase(status, current: current))
@@ -314,9 +314,9 @@ public final class GroupRideSession {
     /// `tick`/`ingest` directly with injected instants.
     func startTicker() {
         tickerTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self else { return }
-                await self.tick(now: .now)
+            // `self` is not held across the sleep, or a dropped session would never go away.
+            while !Task.isCancelled, self != nil {
+                await self?.tick(now: .now)
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
@@ -360,11 +360,11 @@ extension GroupRideSession {
     private func startLobbyPoll() {
         guard !isLobbyPolling else { return }
         isLobbyPolling = true
-        lobbyPollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self, self.phase == .lobby else { break }
-                try? await self.pollSleep(self.lobbyPollInterval)
-                guard !Task.isCancelled, self.phase == .lobby else { break }
+        lobbyPollTask = Task { [weak self, pollSleep, lobbyPollInterval] in
+            // `self` is not held across the sleep, as in `startTicker`.
+            while !Task.isCancelled, self?.phase == .lobby {
+                try? await pollSleep(lobbyPollInterval)
+                guard !Task.isCancelled, let self, self.phase == .lobby else { break }
                 let members = await self.refreshRoster()
                 self.mergeLobbyRoster(members)
             }
@@ -442,6 +442,15 @@ extension GroupRideSession {
         defer { isEntering = false }
         entryFailureReason = nil
         phase = .idle
+        // Coming back to a ride whose leave is still being retried: that retry must not land now.
+        let interruptedLeave: PendingLeaves.Leave?
+        do {
+            interruptedLeave = try await pendingLeaves.withdraw(code: code, userID: backend.cachedUserID)
+        } catch {
+            entryFailureReason = .connectionFailed
+            phase = .joinFailed
+            return
+        }
         let resolvedSelfUserID: UUID
         let joined: JoinedRide
         do {
@@ -453,6 +462,7 @@ extension GroupRideSession {
         } catch {
             entryFailureReason = EntryFailure.isConnectionFailure(error) ? .connectionFailed : .rejected
             phase = .joinFailed
+            if let interruptedLeave { pendingLeaves.add(interruptedLeave) }
             return
         }
         // Three-way, and the two failure-looking cases must NOT be collapsed (ROH-114).
@@ -470,14 +480,19 @@ extension GroupRideSession {
             }
             decodedRoute = decoded
         }
+        adopt(joined, route: decodedRoute, selfUserID: resolvedSelfUserID)
+    }
+
+    /// Takes on a ride the server has let this rider into.
+    private func adopt(_ joined: JoinedRide, route: Route?, selfUserID: UUID) {
         rideID = joined.ride.id
         joinCode = joined.ride.joinCode
-        route = decodedRoute
+        self.route = route
         rideKind = joined.ride.kind
         hostID = joined.ride.hostID
-        selfUserID = resolvedSelfUserID
-        isHost = (joined.ride.hostID == resolvedSelfUserID)
-        rideSession = RideSession(rideID: joined.ride.id, selfUserID: resolvedSelfUserID,
+        self.selfUserID = selfUserID
+        isHost = (joined.ride.hostID == selfUserID)
+        rideSession = RideSession(rideID: joined.ride.id, selfUserID: selfUserID,
                                   transport: transport, cadence: cadence)
         let status = RideLifecycleStatus(hostID: joined.ride.hostID,
                                          startedAt: joined.ride.startedAt, endedAt: joined.ride.endedAt)
@@ -497,9 +512,11 @@ extension GroupRideSession {
         startFailed = false
         do {
             try await backend.startRide(rideID: rideID)
+            guard phase != .ended else { return }
             phase = .riding
             pendingStart = false
         } catch {
+            guard phase != .ended else { return }
             startFailed = true
             pendingStart = true
         }
@@ -520,40 +537,31 @@ extension GroupRideSession {
 // SwiftLint's `type_body_length` ceiling; same-file access to the private stored state is
 // unaffected. Behavior is identical to living in the main declaration.
 extension GroupRideSession {
-    public func end() async { await finishRide(.hostEnd) }
+    /// Leaves the crew, whether or not the rider's own ride goes on. On this phone it is done when
+    /// this returns: sharing has stopped and the live layer is gone. `PendingLeaves` tells the
+    /// server, however long that takes, so a rider without signal is not still on the crew's map.
+    /// The rider's own recording is not touched.
+    public func leave() {
+        rideSession?.stopSharing()
+        phase = .ended
+        teardownLive(rideSession)
+        guard let rideID, let joinCode, let selfUserID else { return }
+        pendingLeaves.add(.init(rideID: rideID, code: joinCode, userID: selfUserID, backend: backend))
+    }
 
-    public func endAsMember() async { await finishRide(.memberEnd) }
-
-    public func leave() async { await finishRide(.memberLeave) }
-
-    /// Ends (host) or leaves (member) the ride without ever faking success. `.ended` is set only
-    /// when the server confirms, or when the server says the caller is already gone
-    /// (`.notHost`/`.notMember`). Waited-on paths (`.hostEnd`/`.memberEnd`) show a pending state
-    /// and, on a hang past `endTimeout` or any transient throw, surface `endFailed` (the Retry
-    /// chip) while keeping the chrome. A keep-riding leave (`.memberLeave`) is fire-and-forget:
-    /// no pending state, no chip — the rider keeps navigating solo regardless (D10).
-    private func finishRide(_ intent: FinishIntent) async {
+    /// Host only: ends the ride for everyone, without ever faking success. `.ended` is set only when
+    /// the server confirms, or says the caller is no longer the host. Shows a pending state and,
+    /// on a hang past `endTimeout` or any transient throw, surfaces `endFailed` (the Retry chip)
+    /// while keeping the chrome.
+    public func end() async {
         guard let rideID else { phase = .ended; teardownLive(rideSession); return }
-        let leaveOnly = (intent != .hostEnd)
-        let showsFeedback = (intent != .memberLeave)
-        if showsFeedback, isEnding { return }   // re-entrancy guard for waited-on paths
-        // Only a waited-on path owns the retry latches. A fire-and-forget `memberLeave` must NOT
-        // clobber `finishIntent`/`endFailed`/`pendingEnd` left by a prior host/member end — else a
-        // later Retry would replay the wrong (keep-riding) intent and could yank a still-riding
-        // member into the summary, or leave a dead chip.
-        if showsFeedback {
-            finishIntent = intent
-            endFailed = false
-            isEnding = true
-        }
-        defer { if showsFeedback { isEnding = false } }
+        guard !isEnding else { return }
+        endFailed = false
+        isEnding = true
+        defer { isEnding = false }
         do {
             try await withTimeout(endTimeout, sleep: sleep) { [backend] in
-                if leaveOnly {
-                    try await backend.leaveRide(rideID: rideID)
-                } else {
-                    try await backend.endRide(rideID: rideID)
-                }
+                try await backend.endRide(rideID: rideID)
             }
             phase = .ended
             teardownLive(rideSession)
@@ -562,21 +570,21 @@ extension GroupRideSession {
             phase = .ended
             teardownLive(rideSession)
         } catch {
-            // TimeoutError OR any transient throw. Only a waited-on path surfaces a retry, and
-            // only if the ride hasn't already ended out from under us (a racing wire `.rideEnded`
-            // / reconcile can flip `.ended` while we were suspended — don't relatch).
-            if showsFeedback, phase != .ended {
+            // TimeoutError OR any transient throw. Not if the ride has already ended out from
+            // under us (a racing wire `.rideEnded` or a reconcile can flip `.ended` while we
+            // were suspended — don't relatch).
+            if phase != .ended {
                 endFailed = true
                 pendingEnd = true
             }
         }
     }
 
-    /// Re-attempts a pending waited-on end/leave, replaying the same intent. Bound to a Retry
-    /// button (and, in production, an auto-backoff Task — see the TODO above).
+    /// Re-attempts a pending end. Bound to a Retry button (and, in production, an auto-backoff
+    /// Task — see the TODO above).
     public func retryEndIfNeeded() async {
         guard pendingEnd else { return }
         pendingEnd = false
-        await finishRide(finishIntent)
+        await end()
     }
 }

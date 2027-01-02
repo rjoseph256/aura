@@ -31,6 +31,7 @@ struct GroupRideFlowView: View {
     /// before the ride ended (show a dedicated ended surface instead of a blank/wrong screen).
     /// Set once, in `ridingContainer`'s `.task`, the first time this view enters `.riding`.
     @State private var didEnterRiding = false
+    @State private var didInvokeEntry = false
 
     init(entry: GroupRideEntry) {
         self.entry = entry
@@ -39,7 +40,15 @@ struct GroupRideFlowView: View {
 
     var body: some View {
         content
-            .task { await invokeEntry() }
+            .task {
+                // `.task` runs again whenever a screen above this one is popped. Entering twice
+                // would start a second ride and strand the crew in the first, or rejoin a ride
+                // with no tap. Retries go through their own buttons.
+                guard !didInvokeEntry else { return }
+                didInvokeEntry = true
+                router.crewSession = session
+                await invokeEntry()
+            }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     Task { await session.reconcileFromStatus() }
@@ -49,6 +58,7 @@ struct GroupRideFlowView: View {
             .onChange(of: session.phase) { _, phase in
                 if phase == .lobby, let code = session.joinCode {
                     GroupRideDemoMode.startDemoCrewIfRequested(code: code)
+                    GroupRideDemoMode.startRemotelyIfRequested(code: code)
                 }
             }
             #endif
@@ -301,7 +311,7 @@ struct GroupRideFlowView: View {
     @MainActor
     private static func liveTransport() -> any RideSessionTransport {
         #if DEBUG
-        if GroupRideDemoMode.isActive { return InMemoryRideSessionTransport() }
+        if GroupRideDemoMode.isActive { return GroupRideDemoMode.transport }
         #endif
         return SupabaseRideSessionTransport()
     }

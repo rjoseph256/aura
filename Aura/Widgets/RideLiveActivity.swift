@@ -74,9 +74,10 @@ struct RideLiveActivity: Widget {
                                                     turnGlyph: context.state.turnGlyphSystemName),
                       imminent: nav && imminent, size: 30)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Aura")
+                Text(AppName.display)
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundStyle(AuraTheme.accent)
+                    .lineLimit(1)
                 Text(nav ? "Next turn" : "Explore")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(AuraTheme.textSecondary)

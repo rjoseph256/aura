@@ -20,4 +20,12 @@ struct PointOutboxTests {
         box.add(point(1)); box.add(point(2)); box.add(point(3))
         #expect(box.drain().map(\.progressMeters) == [2, 3])
     }
+    @Test func restoredPointsGoBackInFrontAndTheOldestMakeRoom() {
+        var box = PointOutbox(capacity: 3)
+        box.add(point(1)); box.add(point(2)); box.add(point(3))
+        let unsent = box.drain()
+        box.add(point(4))
+        box.restore(unsent)
+        #expect(box.drain().map(\.progressMeters) == [2, 3, 4])
+    }
 }

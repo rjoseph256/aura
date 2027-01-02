@@ -46,6 +46,10 @@ public protocol RideSessionTransport: Sendable {
 public final class InMemoryRideSessionTransport: RideSessionTransport {
     public var snapshotResult: [LivePositionPayload] = []
     public private(set) var publishedBatches: [[LivePositionPayload]] = []
+    /// No signal: every `publish` throws until this is false again.
+    var isOffline = false
+    /// Loses signal again after this many more publishes.
+    var goOfflineAfterPublishes: Int?
 
     @MainActor
     private final class Subscription: RideLiveSubscription {
@@ -60,6 +64,7 @@ public final class InMemoryRideSessionTransport: RideSessionTransport {
     }
 
     private var current: Subscription?
+    var hasSubscriber: Bool { current != nil }
 
     public init() {}
 
@@ -77,6 +82,13 @@ public final class InMemoryRideSessionTransport: RideSessionTransport {
     public func snapshot(rideID: UUID) async throws -> [LivePositionPayload] { snapshotResult }
 
     public func publish(rideID: UUID, points: [LivePositionPayload]) async throws {
+        if isOffline { throw GroupRideError.connectionFailed }
+        // `record_track_points` refuses a larger batch (migration 0012).
+        if points.count > 200 { throw GroupRideError.joinFailed }
         publishedBatches.append(points)
+        if let left = goOfflineAfterPublishes {
+            goOfflineAfterPublishes = left > 1 ? left - 1 : nil
+            isOffline = left <= 1
+        }
     }
 }

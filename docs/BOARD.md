@@ -1,4 +1,4 @@
-# Aura development board
+# Sidetrack development board
 
 Ongoing work is tracked in **Linear**. [docs/ROADMAP.md](ROADMAP.md) stays the narrative
 record of what shipped and why; Linear is the live task tracker on top of it.

@@ -12,7 +12,8 @@ public enum AppRoute: Sendable {
     case groupRide(GroupRideEntry)
     /// The group-ride join-code entry screen, pushed on the nav stack (not a sheet) so it
     /// never conflicts with Home's always-present dashboard sheet. `seed` pre-fills the code
-    /// boxes — "" for a fresh entry, the typed code for a Try-again return (ROH-231).
+    /// boxes — "" for a fresh entry, the typed code for a Try-again return (ROH-231), the link's
+    /// code for an `aura://join` link.
     case joinRide(seed: String)
     /// Ride history, pushed on the nav stack. Reached from the Home control cluster (there
     /// is no tab bar); pushing it empties Home's dashboard sheet so it shows full-screen.
@@ -36,8 +37,29 @@ public enum AppRoute: Sendable {
         case .settings:          return [.settings]
         case .freeRide:          return [.freeRide]
         case let .preview(place): return [.preview(place)]
-        case let .join(code):    return [.groupRide(.join(code))]
+        case let .join(code):    return [.joinRide(seed: code.rawValue)]
         }
+    }
+
+    /// The path after opening `link` while `path` is showing. A join link goes on top of what is
+    /// already open, so Cancel returns there (a host's lobby survives it), and replaces a join
+    /// screen that is already on top. Every other link replaces the whole path.
+    public static func opening(_ link: DeepLink, from path: [AppRoute]) -> [AppRoute] {
+        guard case .join = link else { return stack(for: link) }
+        var beneath = path
+        if case .joinRide? = beneath.last { beneath.removeLast() }
+        return beneath + stack(for: link)
+    }
+
+    /// `path` without the join screen on top of it and without any crew ride beneath: a rider is in
+    /// one crew ride at a time, so entering another starts from here.
+    public static func leavingCrew(_ path: [AppRoute]) -> [AppRoute] {
+        path.dropLast().filter { !$0.isCrewRide }
+    }
+
+    public var isCrewRide: Bool {
+        if case .groupRide = self { return true }
+        return false
     }
 }
 

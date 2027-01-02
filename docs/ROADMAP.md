@@ -1,6 +1,6 @@
-# Aura roadmap
+# Sidetrack roadmap
 
-Aura is an iOS cycling app: plan a route to somewhere, get turn-by-turn voice
+Sidetrack is an iOS cycling app: plan a route to somewhere, get turn-by-turn voice
 navigation, or just start a free ride and record the track. This file records what
 is built, what the 2026-06-24 audit found, and the order we will build in next.
 
@@ -653,8 +653,9 @@ silent push for iCloud sync (v1 syncs on foreground and launch).
 Platform bets, unchanged from the Wave 4 list: CarPlay, the Apple Watch companion,
 push-to-talk (Phase 3), Strava export, and HR/power sensors.
 
-Product-level opens from the v1 spec that no wave has picked up: the public name (Aura is
-a working codename; an App Store, domain, and trademark pass is owed before release),
+Product-level opens from the v1 spec that no wave has picked up: a domain and trademark
+pass on the name (Sidetrack, picked 2027-01-01; App Store Connect accepted "Sidetrack: Ride
+Together", but nobody has done a trademark check, and one is owed before a public launch),
 validating routing quality on real Pittsburgh hills before deciding whether Mapbox
 Directions is enough or a Valhalla/BRouter move is warranted, and the offline-routing
 scope question (today the app ships offline map display, not offline route computation).

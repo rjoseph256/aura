@@ -1,5 +1,9 @@
 # Aura
 
+Riders see the name set as `APP_DISPLAY_NAME` in `Aura/project.yml`. Aura stays the internal name on
+purpose: bundle ids, the iCloud container, the app group, `aura://` links, the Supabase project,
+folders and Swift modules. Changing those would cut phones off from their rides or break links.
+
 An iOS cycling app. Plan a route to a destination and get turn-by-turn voice
 navigation, or start a free ride and record the track. Built with SwiftUI and the
 Mapbox Maps, Navigation, and Search SDKs.

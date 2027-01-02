@@ -149,7 +149,7 @@ struct NavigateHUDView: View {
                             : .move(edge: .top).combined(with: .opacity))
                 }
                 if showsGroupChrome, let groupSession {
-                    groupStatusPills(groupSession)
+                    GroupStatusPills(session: groupSession, onRetried: finishOwnRideIfEnded)
                 }
             }
             .padding(.top, 8) // sits in the safe area; no hardcoded status-bar inset

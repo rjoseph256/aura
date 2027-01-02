@@ -1,4 +1,5 @@
 import SwiftUI
+import AuraCore
 import AuraKit
 
 /// The "Save rides to Health" Settings row. Owns the HealthKit authorization
@@ -38,7 +39,7 @@ struct HealthAccessRow: View {
             Button("Open Health") { HealthAppLink.open() }
             Button("Not now", role: .cancel) {}
         } message: {
-            Text("Aura doesn't have permission to save rides to Health. "
+            Text("\(AppName.display) doesn't have permission to save rides to Health. "
                  + "You can turn it on in the Health app under Sharing.")
         }
         .alert("Health unavailable", isPresented: $showUnavailable) {

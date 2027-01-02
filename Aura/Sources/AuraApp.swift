@@ -72,7 +72,9 @@ struct AuraApp: App {
             return try RideStore.persistent()
         } catch {
             assertionFailure("Failed to build persistent ModelContainer: \(error)")
-            return (try? RideStore.inMemory()) ?? {
+            // `.automatic`, so rides of a rider whose store won't open still have a chance to reach
+            // iCloud.
+            return (try? RideStore.inMemory(cloudKitDatabase: .automatic)) ?? {
                 // Last-resort: an in-memory store should never fail; if it does, crash loudly.
                 fatalError("Could not create any RideStore: \(error)")
             }()
@@ -123,11 +125,18 @@ private struct RootView: View {
                     case let .navigate(route, destination):
                         NavigateHUDView(route: route, destination: destination)
                     case let .groupRide(entry):
+                        // `.id`: one crew ride can take another's place in the path, and the
+                        // session is `@State`, so without it the old session would stay. Not
+                        // `.id(entry)`: two open rides in a row are equal entries.
                         GroupRideFlowView(entry: entry)
+                            .id(router.crewRideNumber)
                     case let .joinRide(seed):
                         // Pushed (not a sheet) so it never conflicts with Home's
                         // always-present dashboard sheet; only the view's own Cancel shows.
+                        // `.id`: a second link swaps the seed in place, and the code boxes are
+                        // `@State` seeded once, so they would keep showing the first code.
                         GroupRideJoinView(seed: seed)
+                            .id(seed)
                             .navigationBarBackButtonHidden(true)
                     case .history:
                         HistoryView()
