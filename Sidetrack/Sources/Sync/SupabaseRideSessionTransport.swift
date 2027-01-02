@@ -17,10 +17,10 @@ public nonisolated struct SupabaseRideSessionTransport: RideSessionTransport {
     }
 
     public func snapshot(rideID: UUID) async throws -> [LivePositionPayload] {
-        let rows: [SnapshotRow] = try await client
+        let snapshot: ReadableRows<SnapshotRow> = try await client
             .rpc("ride_live_snapshot", params: ["p_ride_id": rideID.uuidString])
             .execute().value
-        return rows.map { $0.toPayload() }
+        return snapshot.rows.map { $0.toPayload() }
     }
 
     public func publish(rideID: UUID, points: [LivePositionPayload]) async throws {

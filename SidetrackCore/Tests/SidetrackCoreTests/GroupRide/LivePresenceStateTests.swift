@@ -49,6 +49,22 @@ struct LivePresenceStateTests {
             progressMeters: 0, recordedAt: now, motionState: .moving), now: now)
         #expect(state.peers.contains { $0.userID == ghost })
     }
+    @Test(arguments: [(999.0, 0.0, 100.0), (0, 180.1, 100), (1e300, 1, 100), (1, .nan, 100),
+                      (1, 2, -1), (1, 2, 1e300), (1, 2, .nan)])
+    func applyIgnoresAnUpdateThatIsNotOnTheMap(latitude: Double, longitude: Double, progress: Double) {
+        var state = seeded()
+        state.apply(LivePositionPayload(userID: alex,
+            coordinate: Coordinate(latitude: 1, longitude: 2),
+            progressMeters: 100, recordedAt: now, motionState: .moving), now: now)
+        let before = state
+        for rider in [alex, sam, UUID()] {
+            state.apply(LivePositionPayload(userID: rider,
+                coordinate: Coordinate(latitude: latitude, longitude: longitude),
+                progressMeters: progress, recordedAt: now.addingTimeInterval(5), motionState: .moving),
+                now: now.addingTimeInterval(5))
+        }
+        #expect(state == before)
+    }
     @Test func mergeAddsUnknownMembersAsGiven() {
         var state = LivePresenceState(roster: [], droppedTimeout: 15)
         let id = UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000001")!

@@ -492,13 +492,15 @@ extension GroupRideSession {
         }
         // Three-way, and the two failure-looking cases must NOT be collapsed (ROH-114).
         // nil route = an open ride, by design → proceed with `route` nil.
-        // Bytes that will not decode = a corrupt payload → error out AND leave the ride.
+        // Bytes that will not decode, or a route that is not on the map = a corrupt payload
+        // → error out AND leave the ride.
         // Reading absence as corruption bounces every guest out of an open ride and removes
         // them server-side; reading corruption as absence turns a lost route into a silent
         // destination-free ride, which is data loss wearing a feature's clothes.
         var decodedRoute: Route?
         if let routeBytes = joined.route {
-            guard let decoded = try? JSONDecoder().decode(Route.self, from: routeBytes) else {
+            guard let decoded = try? JSONDecoder().decode(Route.self, from: routeBytes),
+                  decoded.isOnTheMap else {
                 phase = .routeUnavailable
                 try? await backend.leaveRide(rideID: joined.ride.id)
                 return

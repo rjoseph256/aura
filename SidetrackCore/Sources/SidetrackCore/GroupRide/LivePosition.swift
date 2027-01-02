@@ -26,3 +26,8 @@ public struct LivePositionPayload: Codable, Equatable, Sendable {
         self.motionState = motionState
     }
 }
+
+extension LivePositionPayload {
+    /// Whether the position is on Earth and the progress is in range.
+    public var isOnTheMap: Bool { coordinate.isOnEarth && Geo.rideTotals.contains(progressMeters) }
+}

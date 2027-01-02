@@ -72,6 +72,16 @@ struct OwnPositionLiveTests {
         session.stop()
     }
 
+    @Test func aPositionThatIsNotOnTheMapDoesNotCount() async {
+        let session = await connectedSession()
+        await session.ingest(.position(LivePositionPayload(
+            userID: me, coordinate: Coordinate(latitude: 999, longitude: 2), progressMeters: 0,
+            recordedAt: t0, motionState: .moving)))
+        tick(session, at: 1)
+        #expect(!session.isOwnPositionLive)
+        session.stop()
+    }
+
     @Test func anotherRidersPositionDoesNotCount() async {
         let session = await connectedSession()
         await session.ingest(position(of: alex))

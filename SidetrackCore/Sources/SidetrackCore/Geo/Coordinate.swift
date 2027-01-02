@@ -15,6 +15,8 @@ public struct Coordinate: Equatable, Codable, Sendable {
 
 public enum Geo {
     static let earthRadiusMeters = 6_371_000.0
+    /// What a ride's meters or seconds can add up to: far more than any real ride.
+    static let rideTotals = 0.0...1e9
 
     /// Great-circle distance in meters (haversine).
     public static func distance(_ a: Coordinate, _ b: Coordinate) -> Double {
