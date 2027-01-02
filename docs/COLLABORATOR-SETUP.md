@@ -1,6 +1,6 @@
 # Onboarding a collaborator
 
-How to get Aura building, running, and testing on a second person's Mac. Written for
+How to get Sidetrack building, running, and testing on a second person's Mac. Written for
 the case where **one person owns the Apple Developer account** and the collaborator works
 without a paid membership.
 
@@ -71,7 +71,7 @@ shape of it. Report it rather than working around it locally, and do not turn of
 
 ## 2. Mapbox tokens (each person needs their own — both gitignored)
 
-Aura uses two Mapbox tokens, neither committed:
+Sidetrack uses two Mapbox tokens, neither committed:
 
 - **Public runtime** `pk.…` → `Aura/Resources/MapboxAccessToken` (a plain text file holding
   only the token). Bundled into the app; read at launch by `AuraApp.configureMapbox()`.
@@ -111,7 +111,7 @@ The project commits the signing config so it survives `xcodegen generate`:
 - Bundle IDs `com.rohunjoseph.aura` and `com.rohunjoseph.aura.AuraWidgets`.
 
 The simulator and the package tests need no signing and cover most work. This section is for
-putting Aura on an iPhone.
+putting Sidetrack on an iPhone.
 
 **Automatic signing doesn't work for a collaborator.** The team is an individual Apple Developer
 membership. Apple lets an individual add people in App Store Connect, but
@@ -242,6 +242,6 @@ start those before anything else.
 
 Setting up the machine is half of it. [COLLABORATOR-TASKS.md](COLLABORATOR-TASKS.md) covers the
 other half: which board issues one person can actually finish without the owner's second phone
-or Supabase access, how to reproduce Aura's development process (sized to the risk, with the iOS
+or Supabase access, how to reproduce Sidetrack's development process (sized to the risk, with the iOS
 skills and the checked-in reviewers) in their own Claude Code, and a prompt that sets up a
 daily briefing of issues they can pick up unassisted.

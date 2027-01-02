@@ -1,6 +1,6 @@
 # A second developer's lane
 
-[COLLABORATOR-SETUP.md](COLLABORATOR-SETUP.md) gets a second Mac building and running Aura.
+[COLLABORATOR-SETUP.md](COLLABORATOR-SETUP.md) gets a second Mac building and running Sidetrack.
 This file answers the next question: which board work that person can actually finish alone,
 how their Claude Code should be set up so their sessions run the same process as the owner's,
 and how they pick up work each morning without waiting to be handed a task.
@@ -52,7 +52,7 @@ machine onto the repo's process config, is done (PR #126). On any new machine, c
 reviewers and the plugins below actually load before starting work. Skipping that check is how the
 first pipeline on the second machine ran a generic reviewer instead of the checked-in ones.
 
-**One-phone device work is open.** Andrew's Mac can sign Aura and run it on Andrew's iPhone, using
+**One-phone device work is open.** Andrew's Mac can sign Sidetrack and run it on Andrew's iPhone, using
 the setup in [COLLABORATOR-SETUP.md §4](COLLABORATOR-SETUP.md#4-apple-signing). Checks that need
 two phones still wait on the owner.
 
@@ -227,7 +227,7 @@ Claude Code access to the board. They authorize it themselves in claude.ai conne
 with `/mcp` in an interactive terminal. Until they do, their sessions cannot move issues, and
 keeping the board honest is part of the flow rather than optional bookkeeping.
 
-**The global `TaskCompleted` hook, optionally.** You do not need one for Aura; the checked-in
+**The global `TaskCompleted` hook, optionally.** You do not need one for Sidetrack; the checked-in
 project hook covers this repo. A global hook at `~/.claude/hooks/agent-gate.sh` shaped like the
 one this repo's flow assumes (the stock one runs `<repo>/.claude/agent-gate.sh` as a project
 override) will also run this repo's gate, so a machine carrying both runs the gate twice per
@@ -237,7 +237,7 @@ a failure is reported by both hooks, so expect the blocked-task text doubled.
 
 That duplication is deliberate. The wrapper used to detect the global hook and step aside, but
 its whole test was whether a file at that path was executable, so a zero-byte file there turned
-Aura's gate off entirely with no message anywhere (ROH-157), and two attempts at a trustworthy
+the project's gate off entirely with no message anywhere (ROH-157), and two attempts at a trustworthy
 detection both failed adversarial review. `scripts/test-task-gate.sh` now pins the absence: no
 arrangement of that path, no settings file, and no lost executable bit makes the wrapper skip
 the gate, and CI runs that suite.
@@ -299,7 +299,7 @@ The owner has a private artifact that reads the live board each morning and lays
 development routes, each with a copy-ready session-start prompt. Same idea works here, filtered
 to the independent lane so nothing surfaces that needs a second phone.
 
-Paste this into a fresh Claude Code session in the Aura repo, once. Authorize the Linear
+Paste this into a fresh Claude Code session in the Sidetrack repo, once. Authorize the Linear
 connector first, or it will build the page against a board it cannot read.
 
 ```
@@ -323,13 +323,13 @@ Build it in two parts:
    the owner has cleared them, and leave out Season Room, which is a different app. If an issue is assigned to someone else or already In Progress, leave it out.
    If fewer than five qualify, show fewer and say so rather than padding the list.
 
-   Every generated prompt must tell the new session to follow the Aura dev flow: move the
+   Every generated prompt must tell the new session to follow the Sidetrack dev flow: move the
    Linear issue to In Progress before starting, size the process to the risk as CLAUDE.md
    describes (small fixes need no spec, plan or reviewers; major changes name
    their risk tier), consult the matching iOS bundle skill before writing Swift, and verify at
    the tier docs/VERIFICATION.md assigns.
 
-   Design it dark with a lime #C8FA4B accent and monospace issue IDs, matching Aura's own
+   Design it dark with a lime #C8FA4B accent and monospace issue IDs, matching Sidetrack's own
    identity. Load the artifact-design skill before you write the page. Save the HTML to
    ~/.claude/artifacts/aura-dev-routes.html and publish it with the Artifact tool. Tell me
    the URL it lands on.

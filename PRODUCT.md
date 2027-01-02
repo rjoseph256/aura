@@ -13,7 +13,7 @@ on handlebars in sunlight; out-of-ride context is quick planning at home or curb
 
 ## Product Purpose
 
-Aura plans bike-aware routes (Most paths, Fastest, Flattest), gives turn-by-turn
+Sidetrack plans bike-aware routes (Most paths, Fastest, Flattest), gives turn-by-turn
 voice navigation in a glanceable HUD, and records rides. The growth path is social:
 led group rides with live peer presence, later in-ride voice. Success is a rider
 trusting it for every ride without fiddling.
