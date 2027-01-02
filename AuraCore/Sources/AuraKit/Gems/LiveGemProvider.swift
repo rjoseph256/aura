@@ -2,13 +2,14 @@ import Foundation
 import AuraCore
 
 /// OSM Overpass live feed. Pure URLSession (no Mapbox), so it lives in AuraKit and is
-/// unit-testable. Any failure — offline, non-200, decode error — yields `[]`; discovery
-/// silently falls back to curated + personal. Failures are never cached. Live gems are photoless and ≤ Tier 2.
+/// unit-testable. Any failure — offline, non-200, decode error, Overpass error remark — yields no
+/// gems and sets `GemLookup.liveFailed`; discovery silently falls back to curated + personal.
+/// Failures are never cached. Live gems are photoless and ≤ Tier 2.
 ///
 /// Region-cached: results for a given cell are reused for `stalenessSeconds` (see
 /// `GemRegionCache`) so a ride only pays for one Overpass round trip per region, not one
-/// per `gems(near:)` call. Combined with `GemDiscoveryStore.load()` firing once per ride,
-/// v1 behavior is "live POIs fetched at ride start, cached for repeat queries" — refetching
+/// per `gems(near:)` call. `GemDiscoveryStore` loads once per ride, plus one retry if that load
+/// failed, so v1 behavior is "live POIs fetched at ride start" — refetching
 /// as the rider moves into a new region within the same ride is a future enhancement.
 public struct LiveGemProvider: GemProviding {
     private let session: URLSession
@@ -29,7 +30,11 @@ public struct LiveGemProvider: GemProviding {
     }
 
     public func gems(near coordinate: Coordinate) async -> [Gem] {
-        await cache.gems(near: coordinate, now: now()) {
+        await lookup(near: coordinate).gems
+    }
+
+    public func lookup(near coordinate: Coordinate) async -> GemLookup {
+        let gems = await cache.gems(near: coordinate, now: now()) {
             let request = OSMOverpass.request(near: coordinate, radiusMeters: radiusMeters, endpoint: endpoint)
             guard let (data, response) = try? await session.data(for: request),
                   let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
@@ -40,5 +45,6 @@ public struct LiveGemProvider: GemProviding {
                 OSMGemMapping.gem(id: $0.id, name: $0.name, coordinate: $0.coordinate, tags: $0.tags)
             }
         }
+        return GemLookup(gems: gems ?? [], liveFailed: gems == nil)
     }
 }

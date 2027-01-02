@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import AuraCore
 
-/// Holds the candidate gem set (loaded once) and, as the rider moves, republishes the ambient
-/// pins plus the active layer: at most one self-dismissing peek card / haptic per approach.
+/// Holds the candidate gem set (loaded once, with one retry if the live source failed) and, as
+/// the rider moves, republishes the ambient pins plus the active layer: at most one self-dismissing peek card / haptic per approach.
 /// Suppressed while a group ride is active. Solo by construction (see RideHUDView).
 @MainActor
 @Observable
@@ -28,8 +28,20 @@ public final class GemDiscoveryStore {
     private var candidates: [Gem] = []
     private var state = DiscoveryState()
     private var didLoad = false
+    private var liveRetry = LiveRetry.none
     /// The one-time initial load, exposed so callers/tests can await it deterministically.
     public private(set) var loadTask: Task<Void, Never>?
+    /// The ride's single live retry, exposed for the same reason.
+    public private(set) var retryTask: Task<Void, Never>?
+
+    /// How long after a failed live lookup to try again.
+    static let liveRetryDelay: TimeInterval = 60
+
+    private enum LiveRetry {
+        case none              // not needed, or already spent
+        case failed            // the wait starts at the next location update
+        case due(at: Date)
+    }
 
     public init(provider: any GemProviding, engine: GemDiscoveryEngine = .init(),
                 seen: any SeenGemStoring, haptics: any GemHapticPlaying) {
@@ -44,7 +56,9 @@ public final class GemDiscoveryStore {
     /// Fired once from `update(at:now:)`; `now` is captured at fire-time and threaded in.
     public func load(at now: Date) async {
         guard let origin = riderCoordinate else { return }
-        candidates = await provider.gems(near: origin)
+        let lookup = await provider.lookup(near: origin)
+        candidates = lookup.gems
+        if lookup.liveFailed { liveRetry = .failed }
         seenIDs = seen.seenGemIDs()
         state = DiscoveryState(seenBefore: seenIDs)
         evaluate(at: origin, now: now, detouring: detourActive())
@@ -57,7 +71,30 @@ public final class GemDiscoveryStore {
             didLoad = true
             loadTask = Task { [now] in await load(at: now) }   // capture now at fire-time
         }
+        retryLiveIfDue(at: coordinate, now: now)
         evaluate(at: coordinate, now: now, detouring: detouring)
+    }
+
+    /// The wait is timed from the first update after the failure, not from the load's `now`: a
+    /// ride's first fix can carry an old timestamp, which would make the retry due at once.
+    private func retryLiveIfDue(at coordinate: Coordinate, now: Date) {
+        switch liveRetry {
+        case .none:
+            break
+        case .failed:
+            liveRetry = .due(at: now.addingTimeInterval(Self.liveRetryDelay))
+        case .due(let date) where now >= date:
+            liveRetry = .none
+            // Only swaps the candidates; the next update shows them. `load` would reset `state`
+            // (and the gap between cards), and could raise a card after the ride has ended.
+            retryTask = Task {
+                if let merged = await provider.retryLive(near: coordinate, addingTo: candidates) {
+                    candidates = merged
+                }
+            }
+        case .due:
+            break
+        }
     }
 
     private func evaluate(at coordinate: Coordinate, now: Date, detouring: Bool) {

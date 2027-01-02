@@ -25,11 +25,13 @@ public enum OSMOverpass {
         return req
     }
 
-    /// `nil` when `data` isn't an Overpass response; `[]` when it is one with no usable nodes.
+    /// `nil` when `data` isn't an Overpass response, or is one reporting a server-side error (a
+    /// `remark` with no elements, sent with a 200); `[]` when it is one with no usable nodes.
     public static func elements(from data: Data) -> [OSMElement]? {
-        struct Response: Decodable { let elements: [Element] }
+        struct Response: Decodable { let elements: [Element]; let remark: String? }
         struct Element: Decodable { let type: String; let id: Int; let lat: Double?; let lon: Double?; let tags: [String: String]? }
         guard let resp = try? JSONDecoder().decode(Response.self, from: data) else { return nil }
+        if resp.elements.isEmpty, resp.remark != nil { return nil }
         return resp.elements.compactMap { e in
             guard let lat = e.lat, let lon = e.lon else { return nil }   // nodes only (ways lack lat/lon here)
             let tags = e.tags ?? [:]

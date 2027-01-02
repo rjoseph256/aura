@@ -31,4 +31,15 @@ struct OSMOverpassTests {
     @Test func malformedDataYieldsNil() {
         #expect(OSMOverpass.elements(from: Data("nonsense".utf8)) == nil)
     }
+
+    /// Overpass reports a runtime error as a 200 with a `remark`. Partial results are still used.
+    @Test func remarkWithNoElementsYieldsNil() throws {
+        let failed = Data(#"{"elements":[],"remark":"runtime error: Query timed out"}"#.utf8)
+        #expect(OSMOverpass.elements(from: failed) == nil)
+
+        let partial = Data("""
+        {"elements":[{"type":"node","id":42,"lat":40.44,"lon":-79.99}],"remark":"runtime error"}
+        """.utf8)
+        #expect(OSMOverpass.elements(from: partial)?.count == 1)
+    }
 }
