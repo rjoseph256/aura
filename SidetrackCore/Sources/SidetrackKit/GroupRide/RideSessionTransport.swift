@@ -48,6 +48,8 @@ public final class InMemoryRideSessionTransport: RideSessionTransport {
     public private(set) var publishedBatches: [[LivePositionPayload]] = []
     /// Connects by itself, and sends each published position back as the server does.
     public var echoesPublishedPositions = false
+    /// Publishes never get an answer, until cancelled.
+    var hangsOnPublish = false
     /// No signal: every `publish` throws until this is false again.
     var isOffline = false
     /// Loses signal again after this many more publishes.
@@ -85,6 +87,7 @@ public final class InMemoryRideSessionTransport: RideSessionTransport {
     public func snapshot(rideID: UUID) async throws -> [LivePositionPayload] { snapshotResult }
 
     public func publish(rideID: UUID, points: [LivePositionPayload]) async throws {
+        if hangsOnPublish { try await Task.sleep(for: .seconds(1000)) }
         if isOffline { throw GroupRideError.connectionFailed }
         // `record_track_points` refuses a larger batch (migration 0012).
         if points.count > 200 { throw GroupRideError.joinFailed }

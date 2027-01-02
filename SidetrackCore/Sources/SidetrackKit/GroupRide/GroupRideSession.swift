@@ -124,6 +124,9 @@ public final class GroupRideSession {
     private var rideSession: RideSession?
     private var currentLifecycle: RideLifecycle = .foreground
     private var tickerTask: Task<Void, Never>?
+    private var publisherTask: Task<Void, Never>?
+    /// A test seam; the app never changes it.
+    var tickInterval: Duration = .seconds(1)
     /// The event-consumption loop this session OWNS once live (so its own `ingest` — names/
     /// toasts/host-end dissolve — runs on the live stream). Torn down alongside the ticker.
     private var eventLoopTask: Task<Void, Never>?
@@ -229,6 +232,12 @@ public final class GroupRideSession {
     public func tick(now: RideInstant) async {
         guard let session = rideSession else { return }
         await session.publishIfDue(now: now, lifecycle: currentLifecycle)
+        judge(now: now)
+    }
+
+    /// The half of `tick` that never waits.
+    private func judge(now: RideInstant) {
+        guard let session = rideSession, phase != .ended else { return }
         session.stalenessTick(now: now)
         snapshotPeers(from: session)
         isLive = session.isLive
@@ -270,7 +279,7 @@ public final class GroupRideSession {
         await session.ingest(event)
         snapshotPeers(from: session)
         isLive = session.isLive
-        isOwnPositionLive = session.isOwnPositionLive
+        isOwnPositionLive = phase != .ended && session.isOwnPositionLive
     }
 
     /// Authoritative re-read used on connect and on foreground. Corrects a phantom optimistic
@@ -314,14 +323,22 @@ public final class GroupRideSession {
         return members
     }
 
-    /// Production-only: drives `tick(now:)` on a 1 s cadence. Tests never call this — they drive
+    /// Production-only: does what `tick(now:)` does on a 1 s cadence, in two loops, so that a publish
+    /// without an answer can't hold up judging who is still live. Tests never call this — they drive
     /// `tick`/`ingest` directly with injected instants.
     func startTicker() {
+        let interval = tickInterval
         tickerTask = Task { [weak self] in
             // `self` is not held across the sleep, or a dropped session would never go away.
             while !Task.isCancelled, self != nil {
-                await self?.tick(now: .now)
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                self?.judge(now: .now)
+                try? await Task.sleep(for: interval)
+            }
+        }
+        publisherTask = Task { [weak self] in
+            while !Task.isCancelled, self != nil {
+                if let self { await self.rideSession?.publishIfDue(now: .now, lifecycle: self.currentLifecycle) }
+                try? await Task.sleep(for: interval)
             }
         }
     }
@@ -341,6 +358,8 @@ public final class GroupRideSession {
         eventLoopTask = nil
         tickerTask?.cancel()
         tickerTask = nil
+        publisherTask?.cancel()
+        publisherTask = nil
         lobbyPollTask?.cancel()
         lobbyPollTask = nil
         isLobbyPolling = false

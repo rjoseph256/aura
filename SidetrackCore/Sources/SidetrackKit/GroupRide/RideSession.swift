@@ -71,7 +71,8 @@ public final class RideSession: GroupLocationSink {
     /// The rider's own position came back from the server over the live channel a moment ago, so it is
     /// reaching the crew. A snapshot doesn't count: that is a database read, not the channel.
     public private(set) var isOwnPositionLive = false
-    private var ownPositionCameBack = false
+    /// When the newest own position that came back since the last tick was recorded, by this phone's clock.
+    private var ownPositionCameBack: Date?
     /// Monotonic, like `lastPublish`.
     private var ownPositionLastBack: TimeInterval?
 
@@ -123,9 +124,10 @@ public final class RideSession: GroupLocationSink {
         switch event {
         case .position(let payload):
             presence.apply(payload, now: payload.recordedAt)
-            if payload.userID == selfUserID { ownPositionCameBack = true }
+            if payload.userID == selfUserID { ownPositionCameBack = payload.recordedAt }
         case .memberLeft(let userID):
             presence.remove(userID: userID)
+            if userID == selfUserID { forgetOwnPosition() }   // left on another device
         case .connected:
             isLive = true
             await reseed()
@@ -194,15 +196,19 @@ public final class RideSession: GroupLocationSink {
     /// The rider's own position is judged by the same limit.
     public func stalenessTick(now instant: RideInstant) {
         presence.tick(now: instant.date)
-        if ownPositionCameBack { ownPositionLastBack = instant.monotonicSeconds }
-        ownPositionCameBack = false
+        // After a gap the oldest waiting points go out first; those say nothing about now.
+        if let recordedAt = ownPositionCameBack,
+           instant.date.timeIntervalSince(recordedAt) <= cadence.droppedTimeout {
+            ownPositionLastBack = instant.monotonicSeconds
+        }
+        ownPositionCameBack = nil
         isOwnPositionLive = ownPositionLastBack.map {
             isLive && instant.monotonicSeconds - $0 <= cadence.droppedTimeout
         } ?? false
     }
 
     private func forgetOwnPosition() {
-        ownPositionCameBack = false
+        ownPositionCameBack = nil
         ownPositionLastBack = nil
         isOwnPositionLive = false
     }

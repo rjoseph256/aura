@@ -20,9 +20,9 @@ struct OwnPositionLiveTests {
         return session
     }
 
-    private func position(of rider: UUID) -> TransportEvent {
+    private func position(of rider: UUID, at seconds: TimeInterval = 0) -> TransportEvent {
         .position(LivePositionPayload(userID: rider, coordinate: Coordinate(latitude: 1, longitude: 2),
-                                      progressMeters: 0, recordedAt: t0, motionState: .stopped))
+                                      progressMeters: 0, recordedAt: t0.addingTimeInterval(seconds), motionState: .stopped))
     }
 
     private func tick(_ session: RideSession, at seconds: TimeInterval) {
@@ -45,9 +45,30 @@ struct OwnPositionLiveTests {
         #expect(session.isOwnPositionLive)
         tick(session, at: 42)
         #expect(!session.isOwnPositionLive)
-        await session.ingest(position(of: me))
+        await session.ingest(position(of: me, at: 43))
         tick(session, at: 43)
         #expect(session.isOwnPositionLive)
+        session.stop()
+    }
+
+    /// Coming out of a dead zone, the oldest waiting points go out first.
+    @Test func anOldPositionArrivingLateDoesNotCount() async {
+        let session = await connectedSession()
+        await session.ingest(position(of: me, at: 0))
+        tick(session, at: 700)
+        #expect(!session.isOwnPositionLive)
+        await session.ingest(position(of: me, at: 699))
+        tick(session, at: 701)
+        #expect(session.isOwnPositionLive)
+        session.stop()
+    }
+
+    @Test func leavingOnAnotherDeviceEndsIt() async {
+        let session = await connectedSession()
+        await session.ingest(position(of: me))
+        tick(session, at: 1)
+        await session.ingest(.memberLeft(me))
+        #expect(!session.isOwnPositionLive)
         session.stop()
     }
 
@@ -111,6 +132,32 @@ struct OwnPositionLiveTests {
         try await until { session.isOwnPositionLive }
         session.leave()
         #expect(!session.isOwnPositionLive)
+    }
+
+    /// A request that hangs must not keep the line on.
+    @Test func aHangingPublishDoesNotKeepItOn() async throws {
+        transport.echoesPublishedPositions = true
+        let backend = InMemoryGroupRideBackend()
+        try await backend.signIn(idToken: "t", nonce: "n", displayName: "Jamie")
+        let session = GroupRideSession(backend: backend, transport: transport,
+                                       displayNameProvider: { "Jamie" },
+                                       cadence: LiveShareCadence(foregroundInterval: .milliseconds(1), droppedTimeout: 0.5))
+        session.tickInterval = .milliseconds(10)
+        await session.create(route: nil)
+        await session.startRiding()
+        await session.beginLiveSession()
+        func move() {
+            session.locationSink?.locationDidUpdate(coordinate: Coordinate(latitude: 1, longitude: 2),
+                                                    progressMeters: 0, speed: 5, at: Date())
+        }
+        try await until {
+            move()
+            return session.isOwnPositionLive
+        }
+        transport.hangsOnPublish = true
+        move()
+        try await until { !session.isOwnPositionLive }
+        session.leave()
     }
 
     private func until(_ condition: () -> Bool) async throws {
