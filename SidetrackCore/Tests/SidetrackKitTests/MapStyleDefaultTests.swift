@@ -1,9 +1,14 @@
 import Testing
 import Foundation
+import SidetrackCore
 @testable import SidetrackKit
 
 @MainActor
 struct MapStyleDefaultTests {
+    private let downtown = Coordinate(latitude: 40.4406, longitude: -79.9959)
+    /// East of the downloaded box.
+    private let oakmont = Coordinate(latitude: 40.48, longitude: -79.76)
+
     private func emptyDefaults() -> UserDefaults {
         // A unique suite name yields a fresh, empty domain — no removal needed.
         UserDefaults(suiteName: "MapStyleDefaultTests-\(UUID().uuidString)")!
@@ -38,12 +43,13 @@ struct MapStyleDefaultTests {
         let store = SettingsStore(defaults: d, sync: fake)
         store.mapStyle = .standard
         store.usesOfflineMap = true
-        #expect(store.displayedMapStyle == .dark)
+        #expect(store.displayedMapStyle(showing: [downtown]) == .dark)
+        #expect(store.displayedMapStyle(showing: [downtown, oakmont]) == .standard)
         #expect(store.mapStyle == .standard)
         #expect(d.string(forKey: "mapStyle") == "standard")
         #expect(fake.string(forKey: "mapStyle") == "standard")
         store.usesOfflineMap = false
-        #expect(store.displayedMapStyle == .standard)
+        #expect(store.displayedMapStyle(showing: [downtown]) == .standard)
     }
 
     @Test func remoteTerrainAppliesThroughTheSyncPath() {

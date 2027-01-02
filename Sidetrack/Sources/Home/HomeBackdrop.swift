@@ -41,7 +41,10 @@ struct HomeBackdrop: View {
             .task(id: req?.cacheKey) {
                 guard let req else { return }
                 settled = false
-                image = await renderer.image(for: req, size: geo.size, scale: displayScale)
+                let rendered = await renderer.image(for: req, size: geo.size, scale: displayScale)
+                // A replaced request still finishes, and must not overwrite the newer picture.
+                guard !Task.isCancelled else { return }
+                image = rendered
                 if reduceMotion {
                     settled = true
                 } else {
@@ -60,8 +63,9 @@ struct HomeBackdrop: View {
             center: camera.center,
             // The authored-style identity signals the snapshotter to load the bundled JSON, and
             // its version bakes into the cache key so a restyle invalidates stale snapshots.
-            // Offline with the map downloaded, the stock dark style is the one the download covers.
-            styleURI: settings.usesOfflineMap ? TerrainStyle.fallbackStyleURI : TerrainStyle.authoredStyleIdentity,
+            // Offline, the stock dark style is the one the download covers.
+            styleURI: settings.showsOfflineMap(at: [camera.center])
+                ? TerrainStyle.fallbackStyleURI : TerrainStyle.authoredStyleIdentity,
             width: size.width, height: size.height,
             zoom: camera.zoom,
             quantizationDegrees: precise ? TerrainSnapshotRequest.preciseQuantizationDegrees

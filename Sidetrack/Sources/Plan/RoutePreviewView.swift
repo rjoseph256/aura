@@ -390,7 +390,7 @@ private extension RoutePreviewView {
                     }
                 }
             }
-            .mapStyle(settings.displayedMapStyle.mapboxStyle)
+            .mapStyle(settings.displayedMapStyle(showing: selected?.geometry ?? [destination.coordinate]).mapboxStyle)
             // Mirror the live camera into the zoom box. Must precede `.ignoresSafeArea()`
             // (a type-erasing View modifier) to stay in the Map-only modifier chain.
             .onCameraChanged { ctx in

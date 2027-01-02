@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import MapboxMaps
+import SidetrackKit
 
 /// Downloads a Pittsburgh tile region (dark style, z10–16) for offline display.
 @MainActor
@@ -10,9 +11,11 @@ final class OfflineMapManager: ObservableObject {
     @Published var phase: Phase = .idle
     @Published var progress: Double = 0   // 0...1
 
-    // Pittsburgh bounding box: SW (40.36, -80.10) — NE (40.50, -79.86)
-    static let sw = CLLocationCoordinate2D(latitude: 40.36, longitude: -80.10)
-    static let ne = CLLocationCoordinate2D(latitude: 40.50, longitude: -79.86)
+    // The box comes from the package, so the download and the offline switch cannot disagree.
+    static let sw = CLLocationCoordinate2D(latitude: OfflineMapArea.pittsburgh.southWest.latitude,
+                                           longitude: OfflineMapArea.pittsburgh.southWest.longitude)
+    static let ne = CLLocationCoordinate2D(latitude: OfflineMapArea.pittsburgh.northEast.latitude,
+                                           longitude: OfflineMapArea.pittsburgh.northEast.longitude)
 
     private let tileStore = TileStore.default
     private let offlineManager = OfflineManager()
@@ -69,7 +72,7 @@ final class OfflineMapManager: ObservableObject {
                 }
             })
 
-        // Optional polish: also cache the dark style itself so it renders fully offline.
+        // The dark style itself. `OfflineMapSwitch` needs both this and the tiles.
         if let stylePackOptions = StylePackLoadOptions(glyphsRasterizationMode: .ideographsRasterizedLocally) {
             offlineManager.loadStylePack(for: .dark, loadOptions: stylePackOptions, completion: { @Sendable _ in })
         }

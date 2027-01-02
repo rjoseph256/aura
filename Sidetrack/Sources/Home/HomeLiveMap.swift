@@ -90,7 +90,7 @@ struct HomeLiveMap: View {
                 .allowOverlapWithPuck(true)
             }
         }
-        .mapStyle((settings.usesOfflineMap ? SidetrackKit.MapStyle.dark : .terrain).mapboxStyle)
+        .mapStyle((settings.showsOfflineMap(at: [model.liveCamera.center]) ? SidetrackKit.MapStyle.dark : .terrain).mapboxStyle)
         .gestureOptions(GestureOptions(rotateEnabled: false, pitchEnabled: false))
         // Enforce zoom bounds on the MAP (not just clamp state) so a pinch can't exceed them.
         .cameraBounds(CameraBoundsOptions(maxZoom: HomeMapCamera.maxZoom, minZoom: HomeMapCamera.minZoom))

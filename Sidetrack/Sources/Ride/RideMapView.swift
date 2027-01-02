@@ -60,7 +60,7 @@ struct RideMapView: View {
             detourPolyline
             gemAnnotations
         }
-        .mapStyle(settings.displayedMapStyle.mapboxStyle)
+        .mapStyle(settings.displayedMapStyle(showing: segments.lastCoordinate.map { [$0] } ?? []).mapboxStyle)
         // Mirror the live camera into the zoom box. Must precede `.ignoresSafeArea()`, which
         // type-erases the view: `onCameraChanged` is declared on `Map` and returns `Self`, so
         // ordering it after `.ignoresSafeArea()` fails to compile.

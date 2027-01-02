@@ -44,7 +44,7 @@ struct StaticRouteMap: View {
             .lineCap(.round)
             .lineJoin(.round)
         }
-        .mapStyle(settings.displayedMapStyle.mapboxStyle)
+        .mapStyle(settings.displayedMapStyle(showing: segments.joined()).mapboxStyle)
         .allowsHitTesting(false)
         .onAppear(perform: fit)
     }

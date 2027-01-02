@@ -177,6 +177,26 @@ against the current schema by hand and exercise whatever is missing.
 Pass: rides and the four synced settings converge across devices, the widget follows, sign-out and
 account switches never lose or crash, and duplicates never appear.
 
+## 10. Offline map
+
+The simulator shares the Mac's network, so only a phone can prove this. Standing still is fine. In
+Settings, download the Pittsburgh map and set Map style to Standard, which looks nothing like Dark.
+Turn Wi-Fi off as well as using airplane mode.
+
+1. Inside the box (40.36 to 40.50, -80.10 to -79.86), start a navigated ride online, then turn on
+   airplane mode. After about 5 seconds the map turns dark, streets still draw, and the route line
+   comes back. Time how long the line is gone.
+2. Turn airplane mode off for about 10 seconds, then on again, a few times. The map must stay dark
+   and the route line must not blink.
+3. Leave airplane mode off. About 30 seconds after the network returns, the map goes back to
+   Standard. Settings has said Standard throughout.
+4. Online, open an old ride outside the box and pan around it. Turn on airplane mode and open it
+   again: it must keep the Standard style, not turn dark and empty.
+5. Close the app, turn on airplane mode and reopen it inside the box. Home shows a dark map with
+   streets, not a blank one.
+
+Pass: each step behaves as described, and the saved map style never changes.
+
 ## When something fails
 
 Capture the repro steps, the device and OS version, and a screenshot or the relevant Console log,

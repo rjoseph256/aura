@@ -345,7 +345,7 @@ struct NavigateHUDView: View {
                         cameraBearing: proxy.map?.cameraState.bearing ?? 0,
                         project: { project($0, proxy) }))
                 }
-                .mapStyle(settings.displayedMapStyle.mapboxStyle)
+                .mapStyle(settings.displayedMapStyle(showing: riderCoordinate).mapboxStyle)
                 // Mirror the live camera into the zoom box. Must stay in the Map modifier chain
                 // (before any type-erasing View modifier) or the Map-only API is dropped.
                 .onCameraChanged { ctx in
