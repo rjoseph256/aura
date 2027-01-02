@@ -5,12 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SIM_NAME="${1:-iPhone 17}"
 
-if [ ! -s Aura/Resources/MapboxAccessToken ]; then
-  echo "error: Aura/Resources/MapboxAccessToken missing — see .mapbox-setup.md" >&2
+if [ ! -s Sidetrack/Resources/MapboxAccessToken ]; then
+  echo "error: Sidetrack/Resources/MapboxAccessToken missing — see .mapbox-setup.md" >&2
   exit 1
 fi
 
-(cd Aura && xcodegen generate)
+(cd Sidetrack && xcodegen generate)
 
 UDID=$(xcrun simctl list -j devices available | jq -r --arg name "$SIM_NAME" '
   .devices | to_entries | map(select(.key | contains("iOS"))) | sort_by(.key)
@@ -24,9 +24,9 @@ xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl privacy "$UDID" grant location com.rohunjoseph.aura || true
 
-cd Aura
-xcodebuild build-for-testing -project Aura.xcodeproj -scheme Aura -configuration Debug \
+cd Sidetrack
+xcodebuild build-for-testing -project Sidetrack.xcodeproj -scheme Sidetrack -configuration Debug \
   -destination "id=$UDID" -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO -quiet
-xcodebuild test-without-building -project Aura.xcodeproj -scheme Aura -configuration Debug \
+xcodebuild test-without-building -project Sidetrack.xcodeproj -scheme Sidetrack -configuration Debug \
   -destination "id=$UDID" -derivedDataPath DerivedData \
-  -only-testing:AuraUITests/RideE2EUITests CODE_SIGNING_ALLOWED=NO
+  -only-testing:SidetrackUITests/RideE2EUITests CODE_SIGNING_ALLOWED=NO

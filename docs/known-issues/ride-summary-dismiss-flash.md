@@ -52,12 +52,12 @@ sheet dismisses — but the sheet is hosted by the HUD, so removing the HUD remo
    `onDismiss` ever fires. Partial at best.
 
 2. **Mask overlay on the HUD gated by `finishedRide != nil`** (draw an opaque
-   `AuraTheme.background` over the HUD while the summary is up). Fails because *dismissing the
+   `SidetrackTheme.background` over the HUD while the summary is up). Fails because *dismissing the
    summary is `finishedRide → nil`* — the exact moment the mask's condition turns false. The mask
    vanishes precisely as the sheet starts sliding down, re-revealing the HUD. Any gate keyed on
    the sheet's own item can't survive its dismissal.
 
-3. **Lift the sheet to the app root** (`RootView` in `AuraApp.swift`) via a
+3. **Lift the sheet to the app root** (`RootView` in `SidetrackApp.swift`) via a
    `router.endedRide` item, and pop the HUD so the summary floats over Home. Correct idea, but a
    `.sheet` and a `NavigationStack` **path change fight each other**, in every ordering tried:
    - Set `endedRide` **and** `popToRoot()` in the same update → SwiftUI **drops** the sheet; it
@@ -94,15 +94,15 @@ sheet dismisses — but the sheet is hosted by the HUD, so removing the HUD remo
 
 ## Files
 
-- `Aura/Sources/Ride/NavigateHUDView.swift` — navigate/group HUD; hosts the summary
+- `Sidetrack/Sources/Ride/NavigateHUDView.swift` — navigate/group HUD; hosts the summary
   `.sheet(item: $coordinator.finishedRide, onDismiss: { router.popToRoot() })`.
-- `Aura/Sources/Ride/RideHUDView.swift` — free-ride HUD; same summary-sheet-then-popToRoot shape.
-- `Aura/Sources/Ride/RideSummaryView.swift` — the summary; "Done" calls `@Environment(\.dismiss)`.
-- `Aura/Sources/History/HistoryView.swift` — also presents `RideSummaryView` (as a sheet over
+- `Sidetrack/Sources/Ride/RideHUDView.swift` — free-ride HUD; same summary-sheet-then-popToRoot shape.
+- `Sidetrack/Sources/Ride/RideSummaryView.swift` — the summary; "Done" calls `@Environment(\.dismiss)`.
+- `Sidetrack/Sources/History/HistoryView.swift` — also presents `RideSummaryView` (as a sheet over
   History; dismissing reveals History correctly, so no flash there — keep in mind if the
   presentation is refactored).
-- `Aura/Sources/App/AuraApp.swift` (`RootView`) — the single `NavigationStack(path: $router.path)`.
-- `Aura/Sources/App/AppRouter.swift` — `path`, `popToRoot()`; see the
+- `Sidetrack/Sources/App/SidetrackApp.swift` (`RootView`) — the single `NavigationStack(path: $router.path)`.
+- `Sidetrack/Sources/App/AppRouter.swift` — `path`, `popToRoot()`; see the
   `replaceTopWithGroupRide` comment for a documented nav-path-race precedent.
 
 ## Suggested approach

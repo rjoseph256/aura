@@ -1,8 +1,8 @@
 # Design
 
 The visual system is implemented in code and is the source of truth:
-`Aura/Sources/Theme/AuraTheme.swift` (roles, scales, typography) built from the
-pure `AuraPalette` in AuraCore, with WCAG contrast asserted by unit tests in CI.
+`Sidetrack/Sources/Theme/SidetrackTheme.swift` (roles, scales, typography) built from the
+pure `SidetrackPalette` in SidetrackCore, with WCAG contrast asserted by unit tests in CI.
 This file is the summary for design tooling; when they disagree, the code wins.
 
 ## Theme
@@ -11,7 +11,7 @@ Dark only. Near-black background, panel surfaces, hairline borders. One mint
 accent; pink is destructive (end ride) only; amber is warning only. No
 gradients anywhere.
 
-## Color roles (AuraTheme)
+## Color roles (SidetrackTheme)
 
 - background (near-black), surface (panel)
 - textPrimary (white 0.92), textSecondary (white 0.62, 7.5:1 on background)
@@ -49,12 +49,12 @@ Radius: xs 4, sm 8, md 12, lg 16, xl 20.
 - **Controls — frosted.** `HUDControlButton` and `MapZoomControl` are the only
   sanctioned `.ultraThinMaterial` *control* surfaces in the app outside the widget
   targets (the lobby/roster cards below are the sanctioned non-control exception).
-  Both resolve through `AuraTheme.prefersOpaqueSurface(reduceTransparency:_:)` and
+  Both resolve through `SidetrackTheme.prefersOpaqueSurface(reduceTransparency:_:)` and
   fall back to solid `surface` under Increase Contrast or Reduce Transparency.
 - **Text chips — flat scrim.** `.mapChip(_ shape:stroke:)`
-  (`Aura/Sources/Theme/MapChip.swift`) fills the caller's shape with
-  `AuraTheme.mapScrim(reduceTransparency:_:)` and strokes
-  `AuraTheme.hairline(contrast)`, with a `.none` stroke case for surfaces that must
+  (`Sidetrack/Sources/Theme/MapChip.swift`) fills the caller's shape with
+  `SidetrackTheme.mapScrim(reduceTransparency:_:)` and strokes
+  `SidetrackTheme.hairline(contrast)`, with a `.none` stroke case for surfaces that must
   not gain an outline (peer name tags). The modifier reads both environment values
   itself, so a call site cannot skip the accessibility branch. Live at eleven sites:
   `DetourOverlay` (4), `NavigateHUDView`'s Rerouting cue,
@@ -78,8 +78,8 @@ Radius: xs 4, sm 8, md 12, lg 16, xl 20.
   the one sanctioned frosted-card treatment outside `Theme/`.
 
 **Enforcement and its two limits.** `.swiftlint.yml`'s `map_material_outside_theme`
-custom rule bans the `ultraThinMaterial` identifier outside `Aura/Sources/Theme/`,
-`Aura/Widgets/`, and the two lobby/roster files. Two stated limits:
+custom rule bans the `ultraThinMaterial` identifier outside `Sidetrack/Sources/Theme/`,
+`Sidetrack/Widgets/`, and the two lobby/roster files. Two stated limits:
 
 1. It enforces *location*, not the contrast-branch invariant. A file under
    `Theme/` can still ship a material with no accessibility fallback.
@@ -93,8 +93,8 @@ custom rule bans the `ultraThinMaterial` identifier outside `Aura/Sources/Theme/
 
 ### Puck — "white = me"
 
-Two fixed states, rasterized in `Aura/Sources/Theme/PuckImageRenderer.swift` from
-`PuckMetrics` (AuraCore, pure `Double` so the package builds on macOS CI) and theme
+Two fixed states, rasterized in `Sidetrack/Sources/Theme/PuckImageRenderer.swift` from
+`PuckMetrics` (SidetrackCore, pure `Double` so the package builds on macOS CI) and theme
 tokens. The rider's marker is white, never mint: on the Explore HUD mint is already
 the recorded trace, the gem pins and the detour line, and in a crew "white = me,
 hued disc = peer" is one grammar with `GroupRideMapOverlay` (self is `textPrimary`).
@@ -114,7 +114,7 @@ to hold:
    `Puck2DConfiguration.makeDefault(showBearing:)`, which ships **three** stock
    images — `topImage`, `bearingImage` and `shadowImage`. A nil `topImage` falls
    back to Mapbox's blue dot drawn *over* the bearing image; the stock shadow disc
-   renders as a white halo bulging from behind the Aura triangle. All three sites
+   renders as a white halo bulging from behind the app's own triangle. All three sites
    therefore set `topImage`, `bearingImage` and `shadowImage(nil)`.
 2. **Paint order is shadow → bearing → top**, so the browse wedge draws *under* the
    core: its tip radius must exceed the core-plus-ring radius, on an oversized
@@ -144,7 +144,7 @@ sites — route preview, ride summary (`StaticRouteMap`), detour, and navigate.
   mint disc with an ink flag glyph, `.allowOverlapWithPuck(true)` because the default
   would hide it exactly on final approach.
 - **Traveled dim — navigate only, paint-only.** One `GeoJSONSource` with
-  `lineMetrics = true` under two `LineLayer`s: dim below (`AuraPalette.routeDimOpacity`),
+  `lineMetrics = true` under two `LineLayer`s: dim below (`SidetrackPalette.routeDimOpacity`),
   cased bright above, the bright one trimmed by `lineTrimOffset`. Identical stroke on
   both, so the trim boundary is a change in weight, not in shape. `lineMetrics` is
   required — without it `lineTrimOffset` fails with a shader error that erases the

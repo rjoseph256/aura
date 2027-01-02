@@ -3,13 +3,13 @@
 #
 # It used to stand aside whenever an executable file existed at
 # ~/.claude/hooks/agent-gate.sh, on the theory that a global hook there would run
-# the project gate instead. A zero-byte file was enough to satisfy that, so Aura's
+# the project gate instead. A zero-byte file was enough to satisfy that, so Sidetrack's
 # gate silently stopped running: no lint, no tests, no guard scripts, nothing
 # changed in the repo, and no message anywhere.
 #
 # The fix deleted the decision rather than improving it, so what needs pinning is
 # an absence: no arrangement of that path, no settings file, no lost executable
-# bit on the gate makes the wrapper skip it. Inside an Aura-shaped repo the gate
+# bit on the gate makes the wrapper skip it. Inside a Sidetrack-shaped repo the gate
 # runs or the task is blocked loudly; the suite exists to fail the moment someone
 # reintroduces a silent exit.
 #
@@ -323,7 +323,7 @@ run_home_unset
 echo "agent-gate.sh — the survey must not skip published work (ROH-156)"
 
 # These scenarios run the PRODUCTION path — the real wrapper invoking the real
-# gate — inside an Aura-shaped lab repo with a real origin. The first round of
+# gate — inside a Sidetrack-shaped lab repo with a real origin. The first round of
 # ROH-156 review proved two things these labs now encode:
 #   - Asserting on streams the wrapper discards proves nothing. Announcements
 #     are asserted on what the wrapper actually lets through.
@@ -352,14 +352,14 @@ make_survey_lab() {  # [default_branch]
   sgit -C "$w" config user.email lab@example.invalid
   sgit -C "$w" config user.name lab
   sgit -C "$w" checkout -q -b "$branch"
-  # Aura-shaped: a Swift source tree, an AuraCore dir for the test cd, inert
+  # Sidetrack-shaped: a Swift source tree, a SidetrackCore dir for the test cd, inert
   # guard scripts, the REAL wrapper and gate as the lab's own machinery, and a
   # recording stub where the handoff suite would be (it also terminates the
   # gate->suite->gate recursion at depth one inside the lab).
-  mkdir -p "$w/Aura/Sources" "$w/scripts" "$w/AuraCore" "$w/.claude/hooks"
-  printf 'enum Seed {}\n' >"$w/Aura/Sources/Seed.swift"
+  mkdir -p "$w/Sidetrack/Sources" "$w/scripts" "$w/SidetrackCore" "$w/.claude/hooks"
+  printf 'enum Seed {}\n' >"$w/Sidetrack/Sources/Seed.swift"
   printf 'notes\n' >"$w/NOTES.md"
-  : >"$w/AuraCore/.keep"   # tracked, so clones of the lab get the dir too
+  : >"$w/SidetrackCore/.keep"   # tracked, so clones of the lab get the dir too
   local g
   for g in check-explore-rename check-terrain-style check-single-active-definition check-monotonic-instants; do
     printf '#!/bin/bash\necho "guard %s" >> "%s/INVOKED"; exit 0\n' "$g" "$root" >"$w/scripts/$g.sh"
@@ -399,7 +399,7 @@ survey_diag() { printf 'exit %s, invoked=[%s], out=[%s], err=[%s]' "$SURVEY_RC" 
 # through the wrapper, where an agent can actually encounter it.
 survey_published_clean() {
   local root expected; root="$(make_survey_lab)"
-  printf 'struct A {}\n' >"$root/work/Aura/Sources/A.swift"
+  printf 'struct A {}\n' >"$root/work/Sidetrack/Sources/A.swift"
   sgit -C "$root/work" add -A && sgit -C "$root/work" commit -qm work && sgit -C "$root/work" push -q origin main
   # The announced count is the teeth of "whole tree": a fallback that surveys a
   # subset, or drops the union with the change survey, announces a wrong number.
@@ -415,12 +415,12 @@ survey_published_clean() {
 survey_published_clean
 
 # The self-disarm trap: at the published tip, one line of incidental non-Swift
-# dirt (the shape swift test itself leaves in AuraCore/Package.resolved) must
+# dirt (the shape swift test itself leaves in SidetrackCore/Package.resolved) must
 # not suppress the fallback. Emptiness is not the trigger; being at the
 # published tip is.
 survey_published_with_dirt() {
   local root expected; root="$(make_survey_lab)"
-  printf 'struct A {}\n' >"$root/work/Aura/Sources/A.swift"
+  printf 'struct A {}\n' >"$root/work/Sidetrack/Sources/A.swift"
   sgit -C "$root/work" add -A && sgit -C "$root/work" commit -qm work && sgit -C "$root/work" push -q origin main
   printf 'stray\n' >>"$root/work/NOTES.md"
   printf 'brand new\n' >"$root/work/UNTRACKED.md"
@@ -441,7 +441,7 @@ survey_published_with_dirt
 # cost of not being gameable by a rename.
 survey_published_feature_branch() {
   local root; root="$(make_survey_lab)"
-  printf 'struct A {}\n' >"$root/work/Aura/Sources/A.swift"
+  printf 'struct A {}\n' >"$root/work/Sidetrack/Sources/A.swift"
   sgit -C "$root/work" add -A && sgit -C "$root/work" commit -qm work && sgit -C "$root/work" push -q origin main
   sgit -C "$root/work" checkout -q -b claude/at-tip
   run_survey "$root"
@@ -485,7 +485,7 @@ survey_published_master
 # because a silent no-op is indistinguishable from inspected-and-passed.
 survey_behind_tip_skips_visibly() {
   local root; root="$(make_survey_lab)"
-  printf 'enum Seed2 {}\n' >"$root/work/Aura/Sources/Seed2.swift"
+  printf 'enum Seed2 {}\n' >"$root/work/Sidetrack/Sources/Seed2.swift"
   sgit -C "$root/work" add -A && sgit -C "$root/work" commit -qm advance && sgit -C "$root/work" push -q origin main
   sgit -C "$root/work" checkout -q -b claude/behind HEAD~1
   run_survey "$root"
@@ -502,7 +502,7 @@ survey_behind_tip_skips_visibly
 survey_branch_unpushed() {
   local root; root="$(make_survey_lab)"
   sgit -C "$root/work" checkout -q -b claude/wip
-  printf 'struct B {}\n' >"$root/work/Aura/Sources/B.swift"
+  printf 'struct B {}\n' >"$root/work/Sidetrack/Sources/B.swift"
   sgit -C "$root/work" add -A && sgit -C "$root/work" commit -qm wip
   run_survey "$root"
   if [[ $SURVEY_RC -eq 0 ]] && inspected && ! whole_tree \
@@ -520,7 +520,7 @@ survey_branch_unpushed
 survey_no_baseline() {
   local root w; root="$(make_survey_lab)"
   sgit -C "$root/work" checkout -q -b feature
-  printf 'struct C {}\n' >"$root/work/Aura/Sources/C.swift"
+  printf 'struct C {}\n' >"$root/work/Sidetrack/Sources/C.swift"
   sgit -C "$root/work" add -A && sgit -C "$root/work" commit -qm feature-work
   sgit -C "$root/work" push -q origin feature
   w="$root/single"
@@ -559,7 +559,7 @@ survey_local_main_shadow
 survey_stale_origin_head() {
   local root; root="$(make_survey_lab)"
   sgit -C "$root/work" checkout -q -b stale
-  printf 'enum Ahead {}\n' >"$root/work/Aura/Sources/Ahead.swift"
+  printf 'enum Ahead {}\n' >"$root/work/Sidetrack/Sources/Ahead.swift"
   sgit -C "$root/work" add -A && sgit -C "$root/work" commit -qm ahead
   sgit -C "$root/work" push -q origin stale
   sgit -C "$root/work" remote set-head origin stale
@@ -615,8 +615,8 @@ survey_untracked_module() {
   # survey that collapses the directory.
   printf 'docs\n' >>"$root/work/NOTES.md"
   sgit -C "$root/work" add -A && sgit -C "$root/work" commit -qm docs
-  mkdir -p "$root/work/Aura/Sources/NewModule"
-  printf 'struct N {}\n' >"$root/work/Aura/Sources/NewModule/N.swift"
+  mkdir -p "$root/work/Sidetrack/Sources/NewModule"
+  printf 'struct N {}\n' >"$root/work/Sidetrack/Sources/NewModule/N.swift"
   run_survey "$root"
   if [[ $SURVEY_RC -eq 0 ]] && inspected && ! whole_tree; then
     pass "untracked new module still inspects" "-uall expands the directory"

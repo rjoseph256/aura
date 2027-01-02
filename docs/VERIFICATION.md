@@ -11,7 +11,7 @@ a device to catch in this repo. Everything else Claude verifies and calls, with 
 
 ## Tier 0 — gate-only
 
-Pure logic in AuraCore/AuraKit with unit tests, refactors that change no behavior, comments
+Pure logic in SidetrackCore/SidetrackKit with unit tests, refactors that change no behavior, comments
 and docs, CI/tooling/scripts, migrations covered by pgTAP.
 
 **Evidence:** the quality gate — package tests + SwiftLint, plus an app build when the app
@@ -33,7 +33,7 @@ itself, plus dark mode when the change plausibly interacts with it — attached 
 at the default text size. Where a golden-ride or XCUITest already covers the flow, cite it.
 
 The accessibility text sizes (AX1–AX5, behind Settings' "Larger Accessibility Sizes") are not
-an Aura use case: the app is for Rohun and his friends, and none of them use those sizes (PO,
+a Sidetrack use case: the app is for Rohun and his friends, and none of them use those sizes (PO,
 2026-09-18, ROH-258). Don't shoot them, don't add UI tests for them, and don't file layout bugs
 that only show there. Check a larger size on the standard slider only when the change is about
 text size itself.

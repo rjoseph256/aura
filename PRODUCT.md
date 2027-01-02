@@ -13,7 +13,7 @@ on handlebars in sunlight; out-of-ride context is quick planning at home or curb
 
 ## Product Purpose
 
-Aura plans bike-aware routes (Most paths, Fastest, Flattest), gives turn-by-turn
+Sidetrack plans bike-aware routes (Most paths, Fastest, Flattest), gives turn-by-turn
 voice navigation in a glanceable HUD, and records rides. The growth path is social:
 led group rides with live peer presence, later in-ride voice. Success is a rider
 trusting it for every ride without fiddling.
@@ -37,11 +37,11 @@ Condensed numerals for the cockpit, SF Pro Rounded for the chrome.
 - One accent, spent only on action and state, never decoration.
 - Consistency over surprise across screens; delight lives in moments (count-ups,
   the ring), not layouts.
-- Every visual choice flows from AuraTheme tokens; no improvised values.
+- Every visual choice flows from SidetrackTheme tokens; no improvised values.
 
 ## Accessibility & Inclusion
 
 Dynamic Type everywhere with @ScaledMetric on HUD numerals; composed VoiceOver
 labels on cockpit elements; Reduce Motion and Reduce Transparency honored; WCAG
-contrast asserted in CI via AuraPalette/WCAGContrast unit tests; scoped
+contrast asserted in CI via SidetrackPalette/WCAGContrast unit tests; scoped
 Increase Contrast path on map-floating surfaces.

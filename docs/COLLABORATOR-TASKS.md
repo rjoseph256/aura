@@ -1,6 +1,6 @@
 # A second developer's lane
 
-[COLLABORATOR-SETUP.md](COLLABORATOR-SETUP.md) gets a second Mac building and running Aura.
+[COLLABORATOR-SETUP.md](COLLABORATOR-SETUP.md) gets a second Mac building and running Sidetrack.
 This file answers the next question: which board work that person can actually finish alone,
 how their Claude Code should be set up so their sessions run the same process as the owner's,
 and how they pick up work each morning without waiting to be handed a task.
@@ -52,7 +52,7 @@ machine onto the repo's process config, is done (PR #126). On any new machine, c
 reviewers and the plugins below actually load before starting work. Skipping that check is how the
 first pipeline on the second machine ran a generic reviewer instead of the checked-in ones.
 
-**One-phone device work is open.** Andrew's Mac can sign Aura and run it on Andrew's iPhone, using
+**One-phone device work is open.** Andrew's Mac can sign Sidetrack and run it on Andrew's iPhone, using
 the setup in [COLLABORATOR-SETUP.md §4](COLLABORATOR-SETUP.md#4-apple-signing). Checks that need
 two phones still wait on the owner.
 
@@ -77,7 +77,7 @@ Ranked. None of these has an assignee.
 | [ROH-115](https://linear.app/rohun/issue/ROH-115) | M | Profiling, answer first and fix only if warranted. Unblocks ROH-237 |
 | [ROH-78](https://linear.app/rohun/issue/ROH-78) | M | Contained fix, and the PO decision is recorded on the issue |
 | [ROH-14](https://linear.app/rohun/issue/ROH-14) | L | Real feature, self-contained. Needs one phone |
-| [ROH-21](https://linear.app/rohun/issue/ROH-21) | M | Lives entirely in AuraWidgets |
+| [ROH-21](https://linear.app/rohun/issue/ROH-21) | M | Lives entirely in SidetrackWidgets |
 | [ROH-23](https://linear.app/rohun/issue/ROH-23) + [ROH-56](https://linear.app/rohun/issue/ROH-56) | M | Haptics pair, pure engine plus one setting. Feel check needs one phone |
 
 ### ROH-104 (Low, Bug) — swallowed decode failures in the migration plan
@@ -95,7 +95,7 @@ code is written.
 
 `SupabaseGroupRideBackend` maps Postgres `not host` and `not a member` raises to
 `GroupRideError.notHost` and `.notMember`, which `GroupRideSession.finishRide` depends on for
-its already-gone-is-success branch. The AuraKit tests structurally cannot catch a regression
+its already-gone-is-success branch. The SidetrackKit tests structurally cannot catch a regression
 because `InMemoryGroupRideBackend` throws the typed errors directly. A revert to a raw
 `PostgrestError` would stay green and be dead in production, which is exactly the Critical this
 came out of.
@@ -146,7 +146,7 @@ capability.
 ### ROH-21 (Low) and ROH-22 — widget configurability
 
 ROH-21 is `AppIntentConfiguration` over the existing static widgets and stays inside
-AuraWidgets. Verify on the device or simulator. Skip ROH-22's push-reload half, which needs
+SidetrackWidgets. Verify on the device or simulator. Skip ROH-22's push-reload half, which needs
 APNs under the owner's account, unless the Control Center control is split out first.
 
 ### ROH-23 + ROH-56 (Low) — the haptics pair
@@ -227,7 +227,7 @@ Claude Code access to the board. They authorize it themselves in claude.ai conne
 with `/mcp` in an interactive terminal. Until they do, their sessions cannot move issues, and
 keeping the board honest is part of the flow rather than optional bookkeeping.
 
-**The global `TaskCompleted` hook, optionally.** You do not need one for Aura; the checked-in
+**The global `TaskCompleted` hook, optionally.** You do not need one for Sidetrack; the checked-in
 project hook covers this repo. A global hook at `~/.claude/hooks/agent-gate.sh` shaped like the
 one this repo's flow assumes (the stock one runs `<repo>/.claude/agent-gate.sh` as a project
 override) will also run this repo's gate, so a machine carrying both runs the gate twice per
@@ -237,7 +237,7 @@ a failure is reported by both hooks, so expect the blocked-task text doubled.
 
 That duplication is deliberate. The wrapper used to detect the global hook and step aside, but
 its whole test was whether a file at that path was executable, so a zero-byte file there turned
-Aura's gate off entirely with no message anywhere (ROH-157), and two attempts at a trustworthy
+the project's gate off entirely with no message anywhere (ROH-157), and two attempts at a trustworthy
 detection both failed adversarial review. `scripts/test-task-gate.sh` now pins the absence: no
 arrangement of that path, no settings file, and no lost executable bit makes the wrapper skip
 the gate, and CI runs that suite.
@@ -248,7 +248,7 @@ matter what the global one decides. The stock edit is one line early in
 `~/.claude/hooks/agent-gate.sh`:
 
 ```sh
-# Aura carries its own TaskCompleted wrapper (ROH-157): let the project hook run the gate.
+# Sidetrack carries its own TaskCompleted wrapper (ROH-157): let the project hook run the gate.
 [[ -f .claude/hooks/aura-task-gate.sh ]] && exit 0
 ```
 
@@ -289,7 +289,7 @@ a blocked-task message is slower than not tripping it.
 - SwiftLint pinned to 0.64.1, not Homebrew's current. `scripts/lint.sh` runs it. There is a
   custom rule banning `async` closure default arguments (ROH-110); if it fires, default the
   parameter to nil and build the closure inside the module rather than working around the rule.
-- `swift test --no-parallel` in `AuraCore`. Any new suite that builds a SwiftData container
+- `swift test --no-parallel` in `SidetrackCore`. Any new suite that builds a SwiftData container
   needs the `.swiftDataSerialized` trait, or it flakes against every other suite that registers
   the same entity descriptions. `scripts/golden-ride.sh` is the local end-to-end ride gate.
 
@@ -299,7 +299,7 @@ The owner has a private artifact that reads the live board each morning and lays
 development routes, each with a copy-ready session-start prompt. Same idea works here, filtered
 to the independent lane so nothing surfaces that needs a second phone.
 
-Paste this into a fresh Claude Code session in the Aura repo, once. Authorize the Linear
+Paste this into a fresh Claude Code session in the Sidetrack repo, once. Authorize the Linear
 connector first, or it will build the page against a board it cannot read.
 
 ```
@@ -323,13 +323,13 @@ Build it in two parts:
    the owner has cleared them, and leave out Season Room, which is a different app. If an issue is assigned to someone else or already In Progress, leave it out.
    If fewer than five qualify, show fewer and say so rather than padding the list.
 
-   Every generated prompt must tell the new session to follow the Aura dev flow: move the
+   Every generated prompt must tell the new session to follow the Sidetrack dev flow: move the
    Linear issue to In Progress before starting, size the process to the risk as CLAUDE.md
    describes (small fixes need no spec, plan or reviewers; major changes name
    their risk tier), consult the matching iOS bundle skill before writing Swift, and verify at
    the tier docs/VERIFICATION.md assigns.
 
-   Design it dark with a lime #C8FA4B accent and monospace issue IDs, matching Aura's own
+   Design it dark with a lime #C8FA4B accent and monospace issue IDs, matching Sidetrack's own
    identity. Load the artifact-design skill before you write the page. Save the HTML to
    ~/.claude/artifacts/aura-dev-routes.html and publish it with the Artifact tool. Tell me
    the URL it lands on.

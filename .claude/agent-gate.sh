@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Aura's TaskCompleted quality gate.
+# Sidetrack's TaskCompleted quality gate.
 #
 # Exit 0 lets an agent mark a task complete. Any other exit blocks it, and stderr
 # comes back to the agent as the reason.
@@ -16,7 +16,7 @@
 #   - The package needs `swift test --no-parallel`. The global gate runs a bare
 #     `swift test`, which races the SwiftData suites against each other.
 #   - The guard scripts CI runs have no generic equivalent.
-#   - The package lives in AuraCore/, so a change confined to the app target
+#   - The package lives in SidetrackCore/, so a change confined to the app target
 #     should still run the package suite.
 #
 # What this deliberately does NOT run, because a per-task gate has to stay fast:
@@ -32,7 +32,7 @@ set -uo pipefail
 # indistinguishable from inspected-and-passed. The wrapper forwards this into
 # the debug log on exit 0.
 if [[ -n "${AURA_SKIP_AGENT_GATE:-}" ]]; then
-  echo "aura-gate: AURA_SKIP_AGENT_GATE is set — the gate is DISABLED for this run; nothing was inspected." >&2
+  echo "sidetrack-gate: AURA_SKIP_AGENT_GATE is set — the gate is DISABLED for this run; nothing was inspected." >&2
   exit 0
 fi
 
@@ -69,7 +69,7 @@ cd "$repo" || exit 0
 # header on split authority), and a session whose cwd diverged from where the
 # task's edits landed would otherwise pass with nothing reconstructable. On a
 # pass this reaches only the debug log through the wrapper.
-echo "aura-gate: inspecting $repo" >&2
+echo "sidetrack-gate: inspecting $repo" >&2
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -139,7 +139,7 @@ files="$(changed)"
 # name at all. And emptiness self-disarms: any single stray non-Swift line in
 # the survey would suppress the fallback forever on the primary checkout. The
 # worked example used to be live — the gate's own `swift test` dirtied
-# AuraCore/Package.resolved on every run (ROH-182) because a snapshot of the
+# SidetrackCore/Package.resolved on every run (ROH-182) because a snapshot of the
 # app's 19-pin graph had been committed into a package that declares one
 # dependency. That file now holds its true standalone resolution and CI guards
 # it (ROH-270), so the churn is gone. The SHA trigger stays: it does not depend on the
@@ -178,7 +178,7 @@ if [[ -n "$fallback" ]]; then
   files="$({ printf '%s\n' "$files"; git ls-files -z 2>/dev/null | tr '\0' '\n'; } | sed '/^$/d' | sort -u)"
   if [[ -n "$files" ]]; then
     count="$(wc -l <<<"$files" | tr -d ' ')"
-    echo "aura-gate: $fallback — surveying the whole tracked tree instead of only the change survey ($count files)." >&2
+    echo "sidetrack-gate: $fallback — surveying the whole tracked tree instead of only the change survey ($count files)." >&2
   fi
 fi
 if [[ -z "$files" ]]; then
@@ -187,11 +187,11 @@ if [[ -z "$files" ]]; then
   # forwards this on success into the debug log (only exit 2 reaches the agent,
   # and blocking on a benign skip would be worse than the message being quiet).
   if [[ -n "$fallback" ]]; then
-    echo "aura-gate: nothing to inspect — the whole-tree survey found no files at all; skipping lint, tests, and guards." >&2
+    echo "sidetrack-gate: nothing to inspect — the whole-tree survey found no files at all; skipping lint, tests, and guards." >&2
   elif [[ -n "$base" ]]; then
-    echo "aura-gate: nothing to inspect — clean tree and no file changes relative to $base_name; skipping lint, tests, and guards." >&2
+    echo "sidetrack-gate: nothing to inspect — clean tree and no file changes relative to $base_name; skipping lint, tests, and guards." >&2
   else
-    echo "aura-gate: nothing to inspect — clean tree and no resolvable baseline; skipping lint, tests, and guards." >&2
+    echo "sidetrack-gate: nothing to inspect — clean tree and no resolvable baseline; skipping lint, tests, and guards." >&2
   fi
   exit 0
 fi
@@ -290,7 +290,7 @@ run() {  # run <label> <bound-seconds> <dir> <cmd...>
 if has '\.swift$'; then
   # --quiet, or the per-file progress stream is all that survives the tail.
   have swiftlint && run "swiftlint --strict" "$LINT_TIMEOUT" . swiftlint lint --strict --quiet
-  have swift && run "swift test --no-parallel" "$TEST_TIMEOUT" AuraCore swift test --no-parallel
+  have swift && run "swift test --no-parallel" "$TEST_TIMEOUT" SidetrackCore swift test --no-parallel
 fi
 
 # ---------------------------------------------------------------------- guards
@@ -306,7 +306,7 @@ GUARD_KEY='\.swift$|scripts/check-[a-z0-9-]+\.sh$'
 if has "$GUARD_KEY"; then
   run "explore rename guard" "$GUARD_TIMEOUT" . bash scripts/check-explore-rename.sh
 fi
-if has "$GUARD_KEY|AuraTerrainStyle\\.json\$"; then
+if has "$GUARD_KEY|SidetrackTerrainStyle\\.json\$"; then
   run "terrain style guard" "$GUARD_TIMEOUT" . bash scripts/check-terrain-style.sh
 fi
 if has "$GUARD_KEY"; then
@@ -329,7 +329,7 @@ fi
 
 {
   if [[ -n "$fallback" ]]; then
-    echo "Task blocked: Aura's quality gate failed on the whole-tree survey ($fallback)."
+    echo "Task blocked: Sidetrack's quality gate failed on the whole-tree survey ($fallback)."
     echo "The failures below may predate your task — the published tree itself is broken."
     echo
     printf '%s\n\n' "${failures[@]}"
@@ -337,7 +337,7 @@ fi
     echo "task, AURA_SKIP_AGENT_GATE=1 is the documented escape hatch — use it once and"
     echo "say so where the task is tracked, never silently."
   else
-    echo "Task blocked: Aura's quality gate failed on your changes."
+    echo "Task blocked: Sidetrack's quality gate failed on your changes."
     echo
     printf '%s\n\n' "${failures[@]}"
     echo "Fix these, re-run the failing command yourself to confirm it passes, then mark"

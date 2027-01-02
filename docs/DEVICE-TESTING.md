@@ -1,4 +1,4 @@
-# Aura device testing
+# Sidetrack device testing
 
 Everything below needs a real iPhone (and for some items, two). These are the checks the
 simulator and CI could not prove, collected from the ROADMAP device-verify lists for group
@@ -12,9 +12,9 @@ device pass at all — versus simulator verification Claude does itself — is g
 
 ## One-time setup
 
-**Signing and capabilities.** Open the project (run `cd Aura && xcodegen generate` first), pick
+**Signing and capabilities.** Open the project (run `cd Sidetrack && xcodegen generate` first), pick
 the team `C3LFTV2QYK`, and let Xcode manage signing for both `com.rohunjoseph.aura` and the
-`AuraWidgets` extension. On the App ID, enable these capabilities (Xcode automatic signing will
+`SidetrackWidgets` extension. On the App ID, enable these capabilities (Xcode automatic signing will
 add most of them once the entitlements file is present):
 
 - Sign in with Apple
@@ -39,7 +39,7 @@ already done.
 the xcodebuild output. For a second identity you may need a second physical phone; Sign in with
 Apple cannot run two accounts on one device at once.
 
-**Capturing evidence.** Use Console.app filtered on the `Aura` process (or the Xcode console) for
+**Capturing evidence.** Use Console.app filtered on the `Sidetrack` process (or the Xcode console) for
 `os_log` output, the Health app for workouts, the CloudKit Dashboard at
 icloud.developer.apple.com for the ride record type, and the Xcode Organizer for any crash logs.
 Keep a running table: item, date, device(s), pass or fail, notes and screenshots.
@@ -103,7 +103,7 @@ ride widget draws the real route thumbnail.
 
 ## 8. Group rides (two devices, two Apple IDs)
 
-This is Aura's signature surface, so give it the most attention. Device A signs in as rider 1,
+This is Sidetrack's signature surface, so give it the most attention. Device A signs in as rider 1,
 Device B as rider 2.
 
 1. Create and join. On A, plan a route and tap "Ride together," then share the 8-character code
