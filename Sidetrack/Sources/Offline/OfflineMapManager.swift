@@ -84,7 +84,7 @@ final class OfflineMapManager: ObservableObject {
             }
             Task { @MainActor [weak self] in
                 guard let self, self.phase == .downloading else { return }
-                self.phase = failure.map { .failed($0) } ?? .finished
+                self.phase = failure.map(Phase.failed) ?? .finished
             }
         })
     }
