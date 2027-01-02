@@ -29,3 +29,15 @@ public struct Route: Identifiable, Codable, Equatable, Sendable {
         self.elevationProfile = elevationProfile
     }
 }
+
+extension Route {
+    /// Whether every point is on Earth and every number is in range. Checked on a route that
+    /// came from someone else.
+    public var isOnTheMap: Bool {
+        origin.isOnEarth && destination.isOnEarth
+            && waypoints.allSatisfy(\.isOnEarth) && geometry.allSatisfy(\.isOnEarth)
+            && [distanceMeters, estimatedDurationSeconds, elevationGainMeters]
+                .allSatisfy(Geo.rideTotals.contains)
+            && elevationProfile.allSatisfy { Geo.rideTotals.contains(abs($0)) }
+    }
+}

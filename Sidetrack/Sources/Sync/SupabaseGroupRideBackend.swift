@@ -54,7 +54,7 @@ public nonisolated struct SupabaseGroupRideBackend: GroupRideBackend {
                 .rpc("join_ride", params: ["p_code": AnyJSON.string(code.rawValue),
                                            "p_supports_open": AnyJSON.bool(true)])
                 .single().execute().value
-            return JoinedRide(ride: try row.toDomain(), route: try row.routeData())
+            return JoinedRide(ride: try row.toDomain(), route: row.route?.data)
         } catch is CancellationError {
             // Rethrow cancellation untouched so the catch-all can never misreport it as a
             // rejection. Scope honestly: URLSession surfaces MID-FLIGHT cancellation as
@@ -157,8 +157,8 @@ private nonisolated struct GroupRideRow: Decodable {
     let joinCode: String
     let status: String
     let createdAt: Date
-    /// Optional, and `routeData()` also folds `.null` away — see there. ROH-114.
-    let route: AnyJSON?
+    /// No route, a route, or something that isn't one: `RouteEnvelope` tells the three apart. ROH-114.
+    let route: RouteEnvelope?
     /// Optional, and decoded as a `String` rather than a `GroupRide.Kind` — both deliberate, and
     /// `resolvedKind` is where the two decisions are argued. ROH-114.
     let kind: String?
@@ -209,42 +209,8 @@ private nonisolated struct GroupRideRow: Decodable {
         return GroupRide.Kind(rawValue: kind) ?? .route
     }
 
-    /// Whether this row carries no route, folding the jsonb `'null'` scalar in with a real absence
-    /// exactly as `routeData()` does — the same rule migration 0022's CHECK is written against.
-    private var routeIsAbsent: Bool {
-        switch route {
-        case .none, .some(.null): true
-        default: false
-        }
-    }
-    /// nil for a destination-free ride (ROH-114), and **`.null` folds to nil too**.
-    ///
-    /// The rule itself lives in `SidetrackCore.RouteEnvelope`, which carries the full account of why
-    /// `.null` has to fold. It was moved there because this type is `private` in a target whose
-    /// only test bundle is `SidetrackUITests`, so the layer that the first spec revision got wrong —
-    /// the one that showed every guest of an open ride an error and then removed them from the
-    /// ride — was the one layer no test could reach. What is left here is the wire mapping.
-    func routeData() throws -> Data? {
-        try RouteEnvelope.routeData(route.map(Self.routeJSON))
-    }
-
-    /// `AnyJSON`'s seven cases into SidetrackCore's mirror of them, one for one.
-    ///
-    /// The package cannot see `AnyJSON` — it is an SDK type of this target — so the translation
-    /// has to happen here, and it has to be complete: `.object` and `.array` recurse, and
-    /// `.integer` stays an integer rather than being widened into `.double`, which would quietly
-    /// round any value past 2^53 inside a payload this path promises to carry unchanged.
-    private static func routeJSON(_ json: AnyJSON) -> RouteJSON {
-        switch json {
-        case .null: .null
-        case .bool(let value): .bool(value)
-        case .integer(let value): .integer(value)
-        case .double(let value): .double(value)
-        case .string(let value): .string(value)
-        case .object(let value): .object(value.mapValues(Self.routeJSON))
-        case .array(let value): .array(value.map(Self.routeJSON))
-        }
-    }
+    /// Whether this row carries no route, by the same rule migration 0022's CHECK is written against.
+    private var routeIsAbsent: Bool { route?.data == nil }
 }
 
 /// Wire row returned by ride_status. CodingKeys map snake_case JSON to camelCase

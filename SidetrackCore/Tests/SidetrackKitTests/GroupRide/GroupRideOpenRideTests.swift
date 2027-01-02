@@ -127,4 +127,21 @@ struct GroupRideOpenRideTests {
                 "a corrupt route is an error, not an open ride")
         #expect(guestBackend.store.leaveCalled == true)
     }
+
+    @Test func joiningARideWhoseRouteIsNotOnTheMapFailsAndLeaves() async throws {
+        let (hostSession, hostBackend) = try await host()
+        await hostSession.create(route: route())
+        let code = try #require(hostSession.joinCode)
+        let rideID = try #require(hostSession.rideID)
+        var odd = route()
+        odd.geometry.append(Coordinate(latitude: 1e300, longitude: 0))
+        hostBackend.store.routes[rideID] = try JSONEncoder().encode(odd)
+
+        let (guestSession, guestBackend) = try await guest(sharing: hostBackend, name: "Priya")
+        await guestSession.join(code: code)
+
+        #expect(guestSession.phase == .routeUnavailable)
+        #expect(guestSession.route == nil)
+        #expect(guestBackend.store.leaveCalled == true)
+    }
 }

@@ -17,49 +17,41 @@ struct RouteEnvelopeTests {
               elevationProfile: [3, 12.25, 40])
     }
 
+    private struct Row: Decodable { let route: RouteEnvelope? }
+
+    private func routeData(_ json: String) throws -> Data? {
+        try JSONDecoder().decode(Row.self, from: Data(json.utf8)).route?.data
+    }
+
     @Test func absentValueMeansOpenRide() throws {
-        #expect(try RouteEnvelope.routeData(nil) == nil)
+        #expect(try routeData("{}") == nil)
     }
 
-    /// The case the first spec revision missed. A SQL-NULL column decodes to `.null` rather than to
-    /// absence, and anything other than nil out of here sends an open ride's guest to the
-    /// route-unavailable screen and then out of the ride.
+    /// Anything other than nil here sends an open ride's guest to the route-unavailable screen and
+    /// then out of the ride.
     @Test func jsonNullMeansOpenRide() throws {
-        #expect(try RouteEnvelope.routeData(.null) == nil)
+        #expect(try routeData(#"{"route":null}"#) == nil)
+        #expect(try JSONDecoder().decode(RouteEnvelope.self, from: Data("null".utf8)).data == nil)
     }
 
-    @Test func aPresentValueIsCarriedThrough() throws {
-        let data = try RouteEnvelope.routeData(.object(["distanceMeters": .integer(8000)]))
-        #expect(data != nil)
-    }
-
-    /// Catches **structural** loss: flatten the object or array case and a real `Route` no longer
-    /// survives encode → decode into `RouteJSON` → fold → decode back. Nil-folding alone passes
-    /// through that damage, which is why this exists.
-    ///
-    /// It does **not** catch the `.integer`/`.double` collapse — every number in a `Route` is
-    /// already a `Double`, so this passes either way. `aWideIntegerKeepsEveryBit` holds that half.
-    /// Two tests, two distinct failure modes, neither redundant.
     @Test func aRealRouteSurvivesTheRoundTrip() throws {
         let original = route()
-        let value = try JSONDecoder().decode(RouteJSON.self, from: JSONEncoder().encode(original))
-        let folded = try #require(try RouteEnvelope.routeData(value))
-        #expect(try JSONDecoder().decode(Route.self, from: folded) == original)
+        let json = try #require(String(bytes: JSONEncoder().encode(original), encoding: .utf8))
+        let data = try #require(try routeData(#"{"route":\#(json)}"#))
+        #expect(try JSONDecoder().decode(Route.self, from: data) == original)
     }
 
-    /// Whole numbers must not be widened on the way through, and this starts from wire bytes
-    /// rather than a hand-built case so it covers both halves of the mirror — the decode that
-    /// chooses a case and the encode that emits it.
-    ///
-    /// A real `Route` cannot carry this assertion: every number in one is a `Double` already, so
-    /// the round trip above passes whether or not `.integer` and `.double` are collapsed. That
-    /// makes this the test that holds the split in place. `Double` is exact only to 2^53, and past
-    /// it a collapsed mirror loses the low bits silently, since the wrong value still decodes.
-    @Test func aWideIntegerKeepsEveryBit() throws {
-        let wide = 9_007_199_254_740_993  // 2^53 + 1, the first integer Double cannot hold
-        let wire = Data("[\(wide)]".utf8)
-        let value = try JSONDecoder().decode(RouteJSON.self, from: wire)
-        let folded = try #require(try RouteEnvelope.routeData(value))
-        #expect(try JSONDecoder().decode([Int].self, from: folded) == [wide])
+    @Test func fieldsThatAreNotPartOfARouteAreLeftOut() throws {
+        let json = try #require(String(bytes: JSONEncoder().encode(route()), encoding: .utf8))
+        let data = try #require(try routeData(#"{"route":{"extra":{"a":[1]},\#(json.dropFirst())}"#))
+        #expect(try JSONDecoder().decode(Route.self, from: data) == route())
+        #expect(String(bytes: data, encoding: .utf8)?.contains("extra") == false)
+    }
+
+    /// Present but not a route: the ride still reads, and the caller sees a route it can't decode.
+    @Test(arguments: [#"{"distanceMeters":8000}"#, #"{"distanceMeters":1e400}"#, "[1]", "7", #""x""#, "{}"])
+    func aValueThatIsNotARouteIsNotAnOpenRide(value: String) throws {
+        let data = try #require(try routeData(#"{"route":\#(value)}"#))
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Route.self, from: data) }
     }
 }

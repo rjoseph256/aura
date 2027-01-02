@@ -124,7 +124,7 @@ public final class RideSession: GroupLocationSink {
         switch event {
         case .position(let payload):
             presence.apply(payload, now: payload.recordedAt)
-            if payload.userID == selfUserID { ownPositionCameBack = payload.recordedAt }
+            if payload.userID == selfUserID, payload.isOnTheMap { ownPositionCameBack = payload.recordedAt }
         case .memberLeft(let userID):
             presence.remove(userID: userID)
             if userID == selfUserID { forgetOwnPosition() }   // left on another device

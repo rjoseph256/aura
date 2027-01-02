@@ -18,7 +18,10 @@ public struct LivePresenceState: Equatable, Sendable {
         byID.values.sorted { $0.userID.uuidString < $1.userID.uuidString }
     }
 
+    /// Takes in one update. One that is not on the map is ignored, so the rider stays where
+    /// they last were.
     public mutating func apply(_ payload: LivePositionPayload, now: Date) {
+        guard payload.isOnTheMap else { return }
         var peer = byID[payload.userID]
             ?? RidePeer(userID: payload.userID, displayName: "")   // unknown peer: nameless until re-seed
         peer.coordinate = payload.coordinate
