@@ -344,7 +344,7 @@ public final class GroupRideSession {
     }
 
     /// Single teardown path for every dissolve (host end, member leave, host-end wire
-    /// signal): stops the inner session's subscription, cancels the owned event loop and
+    /// signal): stops sharing and the inner session's subscription, cancels the owned event loop and
     /// ticker, and clears `didBeginLive` so a fresh session could begin again.
     private func teardownLive(_ session: RideSession?) {
         // Clear the end/leave latches so no stale chip/pending state survives a dissolve by any
@@ -352,6 +352,7 @@ public final class GroupRideSession {
         endFailed = false
         pendingEnd = false
         isEnding = false
+        session?.stopSharing()   // cancelling the sender isn't enough: a request may still get through
         session?.stop()
         isOwnPositionLive = false
         eventLoopTask?.cancel()
@@ -566,7 +567,6 @@ extension GroupRideSession {
     /// server, however long that takes, so a rider without signal is not still on the crew's map.
     /// The rider's own recording is not touched.
     public func leave() {
-        rideSession?.stopSharing()
         phase = .ended
         teardownLive(rideSession)
         guard let rideID, let joinCode, let selfUserID else { return }
