@@ -11,6 +11,9 @@ struct CrewEmptyState: View {
         case rosterGuest
     }
     let variant: Variant
+    /// The rider's own position is coming back from the server (ROH-305). Alone, it is the only sign
+    /// that sharing works.
+    var isOwnPositionLive = false
 
     var body: some View {
         VStack(spacing: SidetrackTheme.Spacing.xs) {
@@ -34,16 +37,23 @@ struct CrewEmptyState: View {
                     .font(.footnote)
                     .foregroundStyle(SidetrackTheme.textSecondary)
             }
+            if isOwnPositionLive {
+                Label("Live: your position is going out", systemImage: "dot.radiowaves.left.and.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(SidetrackTheme.accent)
+                    .padding(.top, SidetrackTheme.Spacing.xs)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, SidetrackTheme.Spacing.xl)
     }
 }
 
-#Preview("Three variants") {
+#Preview("Variants") {
     VStack {
         CrewEmptyState(variant: .lobby)
         CrewEmptyState(variant: .rosterHost(code: "MX4T7Q2A"))
+        CrewEmptyState(variant: .rosterHost(code: "MX4T7Q2A"), isOwnPositionLive: true)
         CrewEmptyState(variant: .rosterGuest)
     }
     .background(SidetrackTheme.background)

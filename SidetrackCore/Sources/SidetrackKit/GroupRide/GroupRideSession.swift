@@ -42,6 +42,8 @@ public final class GroupRideSession {
     public private(set) var rideKind: GroupRide.Kind?
     public private(set) var peers: [RidePeer] = []
     public private(set) var isLive: Bool = false
+    /// The rider's own position is coming back over the live channel; see `RideSession`.
+    public private(set) var isOwnPositionLive = false
     /// userID -> display name, populated from `backend.roster(rideID:)`.
     public private(set) var nameMap: [UUID: String] = [:]
     /// Latched hues + resolved names + monograms, peers-minus-self (ROH-228). Surfaces LOOK
@@ -230,6 +232,7 @@ public final class GroupRideSession {
         session.stalenessTick(now: now)
         snapshotPeers(from: session)
         isLive = session.isLive
+        isOwnPositionLive = session.isOwnPositionLive
     }
 
     /// Resolves membership toasts for a transport event, forwards it to the inner session,
@@ -267,6 +270,7 @@ public final class GroupRideSession {
         await session.ingest(event)
         snapshotPeers(from: session)
         isLive = session.isLive
+        isOwnPositionLive = session.isOwnPositionLive
     }
 
     /// Authoritative re-read used on connect and on foreground. Corrects a phantom optimistic
@@ -332,6 +336,7 @@ public final class GroupRideSession {
         pendingEnd = false
         isEnding = false
         session?.stop()
+        isOwnPositionLive = false
         eventLoopTask?.cancel()
         eventLoopTask = nil
         tickerTask?.cancel()
