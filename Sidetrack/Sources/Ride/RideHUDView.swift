@@ -86,6 +86,7 @@ struct RideHUDView: View {
         ZStack(alignment: .bottom) {
             RideMapView(segments: coordinator.segments,
                         isPaused: coordinator.isPaused,
+                        riderCoordinate: coordinator.segments.lastCoordinate ?? location.lastKnown?.coordinate,
                         gems: gems?.visiblePins ?? [],
                         seenGemIDs: gems?.seenIDs ?? [],
                         onSelectGem: { gem in gems?.select(gem) },

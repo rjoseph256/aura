@@ -3,7 +3,8 @@ import Foundation
 /// Resolves the Home terrain backdrop style. Pure (no MapboxMaps import) so it tests on the
 /// macOS CI host; the app target bridges the authored JSON and the fallback URI to the SDK.
 public enum TerrainStyle {
-    /// Safe dark fallback, used only when the authored style fails to load.
+    /// Stock dark style: the fallback when the authored style fails to load, and what Home draws
+    /// from the offline download.
     public static let fallbackStyleURI = "mapbox://styles/mapbox/dark-v11"
 
     /// Bump when `SidetrackTerrainStyle.json`'s look changes, to invalidate cached snapshots.

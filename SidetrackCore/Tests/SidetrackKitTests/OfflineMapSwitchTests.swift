@@ -29,10 +29,17 @@ struct OfflineMapSwitchTests {
             }
         }
 
-        /// Feeds one signal and lets everything it can trigger run.
-        func send(_ isOnline: Bool) async {
+        /// Feeds one signal, waits until the switch has acted on it, then lets what follows run.
+        /// Polls against a deadline because the stream hops off the main actor and back.
+        func send(_ isOnline: Bool, startsWait: Bool = true) async {
+            let expected = waits.count + (startsWait ? 1 : 0)
             network.continuation.yield(isOnline)
-            for _ in 0..<200 { await Task.yield() }
+            let deadline = ContinuousClock.now + .seconds(5)
+            while waits.count < expected, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+            #expect(waits.count == expected)
+            try? await Task.sleep(for: .milliseconds(50))
         }
 
         func stop() { task?.cancel() }
@@ -57,7 +64,7 @@ struct OfflineMapSwitchTests {
         #expect(harness.settings.usesOfflineMap)
         await harness.send(true)
         #expect(!harness.settings.usesOfflineMap)
-        #expect(harness.waits == [.zero, OfflineMapSwitch.offlineWait, OfflineMapSwitch.onlineWait])
+        #expect(harness.waits == [.zero, .seconds(5), .seconds(30)])
     }
 
     @Test func withoutACompleteDownloadNothingChanges() async {
@@ -104,7 +111,7 @@ struct OfflineMapSwitchTests {
         defer { harness.stop() }
         await harness.send(false)
         await harness.send(true)
-        await harness.send(true)
+        await harness.send(true, startsWait: false)
         #expect(harness.waits == [.zero, OfflineMapSwitch.onlineWait])
     }
 

@@ -16,6 +16,8 @@ struct RideMapView: View {
     /// Required, not defaulted, for the same reason the coordinator's seams are: a silently
     /// unwired paused signal compiles clean and ships dead. Update the `#Preview` in this file.
     let isPaused: Bool
+    /// Where the rider is, for choosing the offline map. Nil until anything has located them.
+    var riderCoordinate: Coordinate?
     var gems: [Gem] = []
     var seenGemIDs: Set<String> = []
     var onSelectGem: (Gem) -> Void = { _ in }
@@ -60,7 +62,7 @@ struct RideMapView: View {
             detourPolyline
             gemAnnotations
         }
-        .mapStyle(settings.displayedMapStyle(showing: segments.lastCoordinate.map { [$0] } ?? []).mapboxStyle)
+        .mapStyle(settings.displayedMapStyle(showing: riderCoordinate.map { [$0] } ?? []).mapboxStyle)
         // Mirror the live camera into the zoom box. Must precede `.ignoresSafeArea()`, which
         // type-erases the view: `onCameraChanged` is declared on `Map` and returns `Self`, so
         // ordering it after `.ignoresSafeArea()` fails to compile.

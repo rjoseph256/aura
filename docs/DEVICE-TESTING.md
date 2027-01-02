@@ -193,7 +193,7 @@ Turn Wi-Fi off as well as using airplane mode.
 4. Online, open an old ride outside the box and pan around it. Turn on airplane mode and open it
    again: it must keep the Standard style, not turn dark and empty.
 5. Close the app, turn on airplane mode and reopen it inside the box. Home shows a dark map with
-   streets, not a blank one.
+   streets, not a blank one. Go back online: about 30 seconds later Home shows its usual map.
 
 Pass: each step behaves as described, and the saved map style never changes.
 

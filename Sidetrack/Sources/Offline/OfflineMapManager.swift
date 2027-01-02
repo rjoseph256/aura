@@ -62,20 +62,31 @@ final class OfflineMapManager: ObservableObject {
                 case .success: failure = nil
                 case .failure(let error): failure = error.localizedDescription
                 }
-                Task { @MainActor [weak self] in
-                    if let failure {
-                        self?.phase = .failed(failure)
-                    } else {
-                        self?.progress = 1
-                        self?.phase = .finished
-                    }
-                }
+                Task { @MainActor [weak self] in self?.tilesEnded(failure: failure) }
             })
+    }
 
-        // The dark style itself. `OfflineMapSwitch` needs both this and the tiles.
-        if let stylePackOptions = StylePackLoadOptions(glyphsRasterizationMode: .ideographsRasterizedLocally) {
-            offlineManager.loadStylePack(for: .dark, loadOptions: stylePackOptions, completion: { @Sendable _ in })
+    /// The tiles are in; fetch the dark style. `OfflineMapSwitch` needs both, so the screen must
+    /// not say "Downloaded" until both are here.
+    private func tilesEnded(failure: String?) {
+        guard phase == .downloading else { return }   // cancelled meanwhile
+        if let failure { phase = .failed(failure); return }
+        progress = 1
+        guard let options = StylePackLoadOptions(glyphsRasterizationMode: .ideographsRasterizedLocally) else {
+            phase = .failed("Could not build style pack load options")
+            return
         }
+        download = offlineManager.loadStylePack(for: .dark, loadOptions: options, completion: { @Sendable [weak self] result in
+            let failure: String?
+            switch result {
+            case .success: failure = nil
+            case .failure(let error): failure = error.localizedDescription
+            }
+            Task { @MainActor [weak self] in
+                guard let self, self.phase == .downloading else { return }
+                self.phase = failure.map { .failed($0) } ?? .finished
+            }
+        })
     }
 
     /// Cancels an in-flight download so the manager isn't kept alive by the tile store
