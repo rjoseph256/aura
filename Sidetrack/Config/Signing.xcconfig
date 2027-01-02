@@ -6,7 +6,12 @@
 //   CODE_SIGN_STYLE = Manual
 //   CODE_SIGN_IDENTITY = Apple Development
 //   PROVISIONING_PROFILE_SPECIFIER = $(AURA_PROFILE_$(TARGET_NAME))
-//   AURA_PROFILE_Aura = <app profile name>
-//   AURA_PROFILE_AuraWidgets = <widget profile name>
+//   AURA_PROFILE_Sidetrack = <app profile name>
+//   AURA_PROFILE_SidetrackWidgets = <widget profile name>
+
+// Files written before the targets were renamed set AURA_PROFILE_Aura and AURA_PROFILE_AuraWidgets.
+// These two lines keep them working.
+AURA_PROFILE_Sidetrack = $(AURA_PROFILE_Aura)
+AURA_PROFILE_SidetrackWidgets = $(AURA_PROFILE_AuraWidgets)
 
 #include? "Signing.local.xcconfig"

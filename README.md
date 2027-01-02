@@ -1,8 +1,9 @@
 # Sidetrack
 
-Riders see the name set as `APP_DISPLAY_NAME` in `Sidetrack/project.yml`. Sidetrack stays the internal name on
-purpose: bundle ids, the iCloud container, the app group, `aura://` links, the Supabase project,
-folders and Swift modules. Changing those would cut phones off from their rides or break links.
+Riders see the name set as `APP_DISPLAY_NAME` in `Sidetrack/project.yml`. The app was called Aura
+until 2027-01-01, and some names still say so on purpose: bundle ids, the iCloud container, the app
+group and `aura://` links. Changing those would cut phones off from their rides or break links. The
+full list is in [docs/NAMING.md](docs/NAMING.md).
 
 An iOS cycling app. Plan a route to a destination and get turn-by-turn voice
 navigation, or start a free ride and record the track. Built with SwiftUI and the

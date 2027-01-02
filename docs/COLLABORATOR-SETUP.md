@@ -78,6 +78,13 @@ Sidetrack uses two Mapbox tokens, neither committed:
 
       echo 'pk.your_public_token' > Sidetrack/Resources/MapboxAccessToken
 
+  Branches from before the Sidetrack rename (ROH-301) ignore only the old `Aura/` path, so on one of
+  them `git add -A` would pick the token up. Once per clone, ignore the private files and
+  the generated project on every branch:
+
+      printf 'Sidetrack/Resources/MapboxAccessToken\nSidetrack/Config/Signing.local.xcconfig\nSidetrack/Sidetrack.xcodeproj/\n' \
+        >> "$(git rev-parse --git-common-dir)/info/exclude"
+
 - **Secret download** `sk.…` with the `Downloads:Read` scope → `~/.netrc`. Swift Package
   Manager needs this to pull the Mapbox binary SDK from `api.mapbox.com`.
 

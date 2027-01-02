@@ -42,7 +42,8 @@ settings:
     # One version for the app and the widget extension: Apple rejects an upload whose
     # extension version differs from the app's. Both Info.plists read these. The build
     # number is overridden per upload (`CURRENT_PROJECT_VERSION=…` on the xcodebuild line).
-    # The name riders see, everywhere. "Sidetrack" stays the internal name (see AppName.swift).
+    # The name riders see, everywhere (see AppName.swift). Bundle IDs below keep the old name, Aura,
+    # because installs and synced rides hang on them (docs/NAMING.md).
     APP_DISPLAY_NAME: "Sidetrack"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 
 public enum DistanceUnits: String, Codable, Hashable, Sendable { case imperial, metric }
+/// Raw values are stored on phones and synced, so `terrain` keeps its old one (docs/NAMING.md).
 public enum MapStyle: String, Sendable { case terrain = "auraTerrain", dark, standard }
 
 /// Stored (not computed) properties so `@Observable` tracks them. Each `didSet` mirrors
