@@ -8,8 +8,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SCAN_ROOTS=(AuraCore/Sources Aura/Sources Aura/Widgets)
-OWNER='AuraCore/Sources/AuraCore/Ride/RideInstant.swift'
+SCAN_ROOTS=(SidetrackCore/Sources Sidetrack/Sources Sidetrack/Widgets)
+OWNER='SidetrackCore/Sources/SidetrackCore/Ride/RideInstant.swift'
 
 # The tell is the argument label, not the type name: `RideInstant(date:monotonicSeconds:)` and
 # `.init(date:monotonicSeconds:)` both carry it. A property read (`instant.monotonicSeconds`) does

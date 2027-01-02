@@ -80,7 +80,7 @@ self_test
 # legitimately assert the OLD copy is absent (e.g. buttons["Free ride"] does not exist).
 # The if-guard keeps a scan error LOUD at this call site: a bare `matches=$(scan ...)`
 # under set -e dies inside the substitution with scan's stdout captured and unread.
-if ! matches=$(scan Aura/Sources Aura/Widgets); then
+if ! matches=$(scan Sidetrack/Sources Sidetrack/Widgets); then
   echo "FAIL: explore-rename scan errored; see the message above." >&2
   exit 2
 fi

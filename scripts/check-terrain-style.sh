@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validates the bundled Aura terrain style JSON. Enforces the ROH-6 global constraints so a
+# Validates the bundled Sidetrack terrain style JSON. Enforces the ROH-6 global constraints so a
 # drift-introducing edit (incl. Task 6's on-device colour tuning) fails CI, not silently on-device:
 #   - valid JSON, style version 8, glyphs + sprite present
 #   - required vector (mapbox-streets-v8) + terrain-DEM (mapbox-terrain-dem-v1) sources, wired right
@@ -8,7 +8,7 @@
 #     any layer *-color paint (protects the route line + the white "you" peer-dot; no white casings)
 #   - fully static: no animated / time-of-day / transition expressions anywhere
 set -euo pipefail
-STYLE="${1:-Aura/Resources/AuraTerrainStyle.json}"
+STYLE="${1:-Sidetrack/Resources/SidetrackTerrainStyle.json}"
 
 validate() {
   local f="$1"
