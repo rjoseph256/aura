@@ -56,8 +56,8 @@ struct PauseNudgePolicyTests {
         // rung most likely to be the one that fires. Every rung states what has NOT been
         // recorded since the pause instead, which holds whether the ride is paused or gone.
         for rung in PauseNudgePolicy.rungs {
-            #expect(rung.title == "Aura isn't recording")
-            #expect(rung.body.hasPrefix("Aura hasn't recorded anything since you paused"))
+            #expect(rung.title == "\(AppName.display) isn't recording")
+            #expect(rung.body.hasPrefix("\(AppName.display) hasn't recorded anything since you paused"))
             #expect(!rung.body.contains("is paused"))
             #expect(!rung.body.contains("has been paused"))
             #expect(!rung.body.contains("still paused"))

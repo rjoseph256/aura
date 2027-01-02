@@ -16,7 +16,7 @@ struct FirstRunHomeView: View {
             HomeBackdrop(renderer: renderer, camera: HomeMapCamera.initial(forRider: nil), placeName: "Pittsburgh")
 
             VStack(spacing: AuraTheme.Spacing.md) {
-                Text("Aura needs your location to map your hills")
+                Text("\(AppName.display) needs your location to map your hills")
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(AuraTheme.textPrimary)

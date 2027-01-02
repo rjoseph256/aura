@@ -1,8 +1,9 @@
 // Aura/Sources/Ride/ShareCard/ShareCardFileStore.swift
 import Foundation
+import AuraCore
 
 /// Where one presentation's share-card PNGs live:
-/// `tmp/ShareCard/<rideID>/<presentationUUID>/<generation>/Aura ride.png`.
+/// `tmp/ShareCard/<rideID>/<presentationUUID>/<generation>/<app name> ride.png`.
 ///
 /// The leaf name stays clean — it's user-visible in Messages/Mail/Files — so uniqueness
 /// comes from the directories. The per-presentation UUID means a second presentation of
@@ -40,7 +41,7 @@ nonisolated struct ShareCardFileStore: Sendable {
         root.appending(path: rideID.uuidString)
             .appending(path: presentationID.uuidString)
             .appending(path: String(generation))
-            .appending(path: "Aura ride.png")
+            .appending(path: "\(AppName.display) ride.png")
     }
 
     /// Deletes OTHER rides' `ShareCard/` subtrees older than one hour. The current ride's

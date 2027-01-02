@@ -150,7 +150,7 @@ struct RideSummaryView: View {
             let content = ShareCardContent(ride: ride, units: settings.units)
             let fileStore = ShareCardFileStore(rideID: ride.id)
             fileStore.sweepOtherRides()
-            let title = "Aura ride · \(content.distanceValue) \(content.distanceUnit) · \(content.dateText)"
+            let title = "\(AppName.display) ride · \(content.distanceValue) \(content.distanceUnit) · \(content.dateText)"
             cardContent = content
             cardFileStore = fileStore
             cardTitle = title
@@ -234,7 +234,7 @@ struct RideSummaryView: View {
     /// `isUnfinished` is the same test and says what the first sentence depends on.
     private var saveFailureMessage: String {
         ride.checkpointedAt != nil
-            ? "Aura couldn't save the end of this ride. What was recorded is in History."
+            ? "\(AppName.display) couldn't save the end of this ride. What was recorded is in History."
             : "Couldn't save this ride — it won't appear in History."
     }
 
