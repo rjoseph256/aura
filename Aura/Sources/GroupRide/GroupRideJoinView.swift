@@ -22,6 +22,8 @@ struct GroupRideJoinView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var rawInput: String
+    /// What the rider asked for while still in another crew ride, held until they confirm.
+    @State private var entryAwaitingLeave: GroupRideEntry?
     @FocusState private var isFocused: Bool
 
     private static let codeLength = 8
@@ -107,6 +109,27 @@ struct GroupRideJoinView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // The crew ride this screen was opened over has started. It records and shares from that
+        // moment, so the rider goes back to it instead of looking at a code form.
+        .onChange(of: router.isRideUnderWay) { _, isUnderWay in
+            if isUnderWay { returnToStartedRide() }
+        }
+        // On its own as well, for a link that opened this screen in the moment between the start
+        // and the first recorded point.
+        .onChange(of: router.isRideActive) { _, isActive in
+            if isActive { returnToStartedRide() }
+        }
+        .alert("Leave your current crew ride?", isPresented: isAskingToLeave,
+               presenting: entryAwaitingLeave) { entry in
+            Button("Leave", role: .destructive) { router.replaceTopWithGroupRide(entry) }
+            Button("Stay", role: .cancel) {}
+        } message: { _ in
+            Text(leavingConsequence)
+        }
+    }
+
+    private var isAskingToLeave: Binding<Bool> {
+        Binding(get: { entryAwaitingLeave != nil }, set: { if !$0 { entryAwaitingLeave = nil } })
     }
 
     // MARK: - Header
@@ -135,8 +158,7 @@ struct GroupRideJoinView: View {
     /// same sign-in gate.
     private var startOpenRideButton: some View {
         Button("Start a ride") {
-            isFocused = false
-            router.replaceTopWithGroupRide(.create(route: nil, place: nil))
+            enter(.create(route: nil, place: nil))
         }
         .buttonStyle(.ctaPrimary)
         .accessibilityIdentifier("crew.startOpenRide")
@@ -229,15 +251,40 @@ struct GroupRideJoinView: View {
         .disabled(!isValid)
     }
 
+    private var leavingConsequence: String {
+        let hasOthers = (router.openCrewRide?.peers.count ?? 0) > 1
+        return hasOthers
+            ? "You can be in one crew ride at a time. The others stay in it."
+            : "You can be in one crew ride at a time. You're the only one in this one, so it ends."
+    }
+
+    private func returnToStartedRide() {
+        entryAwaitingLeave = nil
+        router.closeJoinScreen()
+    }
+
     private func attemptJoin() {
         guard let joinCode else { return }
+        enter(.join(joinCode))
+    }
+
+    private func enter(_ entry: GroupRideEntry) {
         isFocused = false
+        guard !router.isRideActive else { router.closeJoinScreen(); return }
+        if let open = router.openCrewRide {
+            if case let .join(code) = entry, code == open.joinCode {
+                router.closeJoinScreen()   // already in this one: back to it
+            } else {
+                entryAwaitingLeave = entry
+            }
+            return
+        }
         // Single path mutation — NOT dismiss() + startGroupRide(). This screen is a pushed
         // destination, so dismiss() and a router push both mutate the same NavigationStack path
         // in one runloop tick and reconcile into a blank, broken push (the manual-join dead-end
         // seen on device). replaceTopWithGroupRide swaps this screen for the group ride in one
         // write and routes through the same auth gate as the deep-link path.
-        router.replaceTopWithGroupRide(.join(joinCode))
+        router.replaceTopWithGroupRide(entry)
     }
 }
 

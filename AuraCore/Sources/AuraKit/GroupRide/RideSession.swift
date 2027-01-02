@@ -58,6 +58,10 @@ public final class RideSession: GroupLocationSink {
     /// sends `nil` progress (see `GroupLocationSink`).
     private var lastProgressMeters: Double = 0
 
+    /// Set for good once the rider has left. The ride screen keeps feeding this sink while the
+    /// rider rides on alone, so the stop has to be here and not in whoever drives the ticks.
+    private var hasStoppedSharing = false
+
     /// Live-sharing health, for a non-fatal "unavailable" surface (SP3 reads it).
     public private(set) var isLive = false
 
@@ -132,6 +136,7 @@ public final class RideSession: GroupLocationSink {
 
     public func locationDidUpdate(coordinate: Coordinate, progressMeters: Double?,
                                   speed: Double, at: Date) {
+        guard !hasStoppedSharing else { return }
         speedSamples.append(SpeedSample(speed: speed, at: at))
         let cutoff = at.addingTimeInterval(-cadence.stoppedDuration * 2)
         speedSamples.removeAll { $0.at < cutoff }
@@ -160,7 +165,8 @@ public final class RideSession: GroupLocationSink {
         do {
             try await transport.publish(rideID: rideID, points: batch)
         } catch {
-            // Re-buffer on failure; the next due tick retries.
+            // Re-buffer on failure; the next due tick retries. Not if the rider left meanwhile.
+            guard !hasStoppedSharing else { return }
             for point in batch { outbox.add(point) }
         }
     }
@@ -168,6 +174,13 @@ public final class RideSession: GroupLocationSink {
     /// Called by the owner's ticker to age silent peers to `dropped`.
     public func stalenessTick(now instant: RideInstant) {
         presence.tick(now: instant.date)
+    }
+
+    /// Nothing more of this rider's goes out, including points still waiting. Not reversible:
+    /// joining again makes a new session.
+    public func stopSharing() {
+        hasStoppedSharing = true
+        _ = outbox.drain()
     }
 
     public func stop() {

@@ -178,24 +178,6 @@ struct GroupRideEndTimeoutTests {
         #expect(s.endFailed == false)                  // cleared on the successful finish
     }
 
-    @Test func memberEndTimeoutSetsEndFailed() async throws {
-        let (s, backend) = try await ridingHost()
-        backend.store.hangEndLeave = true
-        await s.endAsMember()
-        #expect(s.endFailed == true)
-        #expect(s.isEnding == false)
-    }
-
-    @Test func memberLeaveTimeoutShowsNoFeedback() async throws {
-        // The Critical-fix lock: keep-riding leave never surfaces a chip/pending state.
-        let (s, backend) = try await ridingHost()
-        backend.store.hangEndLeave = true
-        await s.leave()
-        #expect(s.endFailed == false)
-        #expect(s.isEnding == false)
-        #expect(s.phase == .riding)     // still riding; no yank affordance
-    }
-
     @Test func isEndingIsTrueWhileInFlight() async throws {
         // Non-instant sleep so the timeout doesn't fire; entry signal proves isEnding was set.
         let entered = AsyncGate()
@@ -223,28 +205,19 @@ struct GroupRideEndTimeoutTests {
         first.cancel()
     }
 
-    @Test func strayLeaveDoesNotDowngradePendingEndIntent() async throws {
-        // Cross-path regression (whole-branch review Important #1): a fire-and-forget keep-riding
-        // leave interleaving between a failed member-End and its Retry must NOT clobber the
-        // remembered waited-on intent. Otherwise Retry replays memberLeave and can yank a
-        // still-riding member into the summary (the bug this branch exists to fix).
-        let ctrl = SleepControl(fireImmediately: true)
-        let entered = AsyncGate()
-        let (s, backend) = try await ridingHost(sleep: { try await ctrl.sleep($0) })
+    @Test func leaveClearsAFailedEnd() async throws {
+        // End timed out and shows Retry; the rider then leaves. The leave settles it: no chip,
+        // and a late Retry has nothing to replay.
+        let (s, backend) = try await ridingHost()
         backend.store.hangEndLeave = true
-        await s.endAsMember()               // memberEnd times out → endFailed, pendingEnd, finishIntent=.memberEnd
+        await s.end()
         #expect(s.endFailed == true)
-        await s.leave()                     // stray keep-riding leave, also times out (fire-and-forget)
-        #expect(s.endFailed == true)        // untouched by the leave
-        #expect(s.phase == .riding)
-        // Retry must replay the FEEDBACK-bearing memberEnd (isEnding set), not the fire-and-forget
-        // leave. Make the retry hang so isEnding is observable mid-flight.
-        ctrl.fireImmediately = false
-        backend.store.onEndLeaveEntered = { entered.open() }
-        let task = Task { await s.retryEndIfNeeded() }
-        await entered.wait()
-        #expect(s.isEnding == true)         // false here would mean memberLeave was replayed (the bug)
-        task.cancel()
+        backend.store.hangEndLeave = false
+        s.leave()
+        #expect(s.phase == .ended)
+        #expect(s.endFailed == false)
+        await s.retryEndIfNeeded()
+        #expect(s.endFailed == false)
     }
 
     @Test func wireEndedAfterTimeoutClearsPendingLatch() async throws {

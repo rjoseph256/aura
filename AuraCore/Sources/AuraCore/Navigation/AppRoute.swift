@@ -50,6 +50,17 @@ public enum AppRoute: Sendable {
         if case .joinRide? = beneath.last { beneath.removeLast() }
         return beneath + stack(for: link)
     }
+
+    /// `path` without the join screen on top of it and without any crew ride beneath: a rider is in
+    /// one crew ride at a time, so entering another starts from here.
+    public static func leavingCrew(_ path: [AppRoute]) -> [AppRoute] {
+        path.dropLast().filter { !$0.isCrewRide }
+    }
+
+    public var isCrewRide: Bool {
+        if case .groupRide = self { return true }
+        return false
+    }
 }
 
 /// The entry point into the group-ride flow: either creating a session, or joining one via a

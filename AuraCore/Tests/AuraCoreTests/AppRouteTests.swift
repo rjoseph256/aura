@@ -118,6 +118,15 @@ struct AppRouteTests {
                 == [.history, .joinRide(seed: "7K2Q9FX3")])
     }
 
+    @Test func leavingCrewDropsTheJoinScreenAndAnyCrewRide() {
+        let lobby = AppRoute.groupRide(.create(route: nil, place: nil))
+        let screen = AppRoute.joinRide(seed: "7K2Q9FX3")
+        #expect(AppRoute.leavingCrew([screen]).isEmpty)
+        #expect(AppRoute.leavingCrew([lobby, screen]).isEmpty)
+        #expect(AppRoute.leavingCrew([.history, lobby, screen]) == [.history])
+        #expect(AppRoute.leavingCrew([]).isEmpty)
+    }
+
     @Test func otherLinksReplaceThePath() {
         #expect(AppRoute.opening(.settings, from: [.history]) == [.settings])
         #expect(AppRoute.opening(.home, from: [.history]).isEmpty)
