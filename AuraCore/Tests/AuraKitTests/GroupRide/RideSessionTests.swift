@@ -79,4 +79,48 @@ struct RideSessionTests {
         #expect(session.peers.first { $0.userID == alex }?.status == .dropped)
         session.stop()
     }
+
+    /// Rides `seconds` with one point a second, ticking as the app does.
+    private func ride(_ session: RideSession, from start: Int, seconds: Int) async {
+        for second in start..<(start + seconds) {
+            let now = t0.addingTimeInterval(Double(second))
+            session.locationDidUpdate(coordinate: Coordinate(latitude: 1, longitude: 1),
+                                      progressMeters: Double(second), speed: 5, at: now)
+            await session.publishIfDue(now: .coherent(now), lifecycle: .foreground)
+        }
+    }
+
+    @Test func aRiderComesBackAfterALongStretchWithoutSignal() async {
+        let transport = InMemoryRideSessionTransport()
+        let session = makeSession(transport)
+        await session.start(roster: [])
+        transport.isOffline = true
+        await ride(session, from: 0, seconds: 250)
+        #expect(transport.publishedBatches.isEmpty)
+
+        transport.isOffline = false
+        await ride(session, from: 250, seconds: 3)
+        let sent = transport.publishedBatches.flatMap { $0 }.map(\.progressMeters)
+        #expect(sent.count >= 251, "only \(sent.count) points arrived after signal came back")
+        #expect(sent == sent.sorted(), "the crew would see the rider jump backwards")
+        session.stop()
+    }
+
+    @Test func losingSignalHalfwayThroughCatchingUpRepeatsNothing() async {
+        let transport = InMemoryRideSessionTransport()
+        let session = makeSession(transport)
+        await session.start(roster: [])
+        transport.isOffline = true
+        await ride(session, from: 0, seconds: 450)
+        transport.isOffline = false
+        transport.goOfflineAfterPublishes = 1
+        await ride(session, from: 450, seconds: 2)
+        #expect(transport.publishedBatches.count == 1)
+        transport.isOffline = false
+        await ride(session, from: 452, seconds: 3)
+        let sent = transport.publishedBatches.flatMap { $0 }.map(\.progressMeters)
+        #expect(sent == (0..<sent.count).map(Double.init), "points were lost, repeated or out of order")
+        #expect(sent.count >= 453)
+        session.stop()
+    }
 }

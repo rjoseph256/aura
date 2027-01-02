@@ -23,6 +23,14 @@ public struct PointOutbox: Sendable {
         }
     }
 
+    /// Puts back points that did not go out. They are older than anything added meanwhile.
+    public mutating func restore(_ points: some Collection<LivePositionPayload>) {
+        pending.insert(contentsOf: points, at: 0)
+        if pending.count > capacity {
+            pending.removeFirst(pending.count - capacity)
+        }
+    }
+
     public mutating func drain() -> [LivePositionPayload] {
         defer { pending.removeAll(keepingCapacity: true) }
         return pending

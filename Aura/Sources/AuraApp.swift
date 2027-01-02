@@ -72,7 +72,9 @@ struct AuraApp: App {
             return try RideStore.persistent()
         } catch {
             assertionFailure("Failed to build persistent ModelContainer: \(error)")
-            return (try? RideStore.inMemory()) ?? {
+            // `.automatic`, so rides of a rider whose store won't open still have a chance to reach
+            // iCloud.
+            return (try? RideStore.inMemory(cloudKitDatabase: .automatic)) ?? {
                 // Last-resort: an in-memory store should never fail; if it does, crash loudly.
                 fatalError("Could not create any RideStore: \(error)")
             }()

@@ -58,6 +58,9 @@ public final class RideSession: GroupLocationSink {
     /// sends `nil` progress (see `GroupLocationSink`).
     private var lastProgressMeters: Double = 0
 
+    /// The server refuses a larger batch (`record_track_points`, migration 0012).
+    static let maxPointsPerPublish = 200
+
     /// Set for good once the rider has left. The ride screen keeps feeding this sink while the
     /// rider rides on alone, so the stop has to be here and not in whoever drives the ticks.
     private var hasStoppedSharing = false
@@ -160,14 +163,21 @@ public final class RideSession: GroupLocationSink {
         let c = cadence.interval(for: ownMotion, lifecycle: lifecycle).components
         let interval = Double(c.seconds) + Double(c.attoseconds) / 1e18
         if let lastPublish, now - lastPublish < interval { return }
-        let batch = outbox.drain()
+        var unsent = outbox.drain()[...]
         lastPublish = now
-        do {
-            try await transport.publish(rideID: rideID, points: batch)
-        } catch {
-            // Re-buffer on failure; the next due tick retries. Not if the rider left meanwhile.
+        // After a gap in signal there can be more waiting than the server takes at once. Oldest
+        // first, so the crew ends up with the newest position.
+        while !unsent.isEmpty {
+            let batch = unsent.prefix(Self.maxPointsPerPublish)
+            do {
+                try await transport.publish(rideID: rideID, points: Array(batch))
+            } catch {
+                // Re-buffer on failure; the next due tick retries. Not if the rider left meanwhile.
+                if !hasStoppedSharing { outbox.restore(unsent) }
+                return
+            }
             guard !hasStoppedSharing else { return }
-            for point in batch { outbox.add(point) }
+            unsent = unsent.dropFirst(batch.count)
         }
     }
 

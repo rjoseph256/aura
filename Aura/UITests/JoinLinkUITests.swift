@@ -123,6 +123,9 @@ final class JoinLinkUITests: XCTestCase {
 
         let ride = RideScreen(app: app)
         XCTAssertTrue(ride.pauseControl.waitForExistence(timeout: 30), "the started ride is not on screen")
+        for button in ["Allow While Using App", "Allow"] where springboard.buttons[button].waitForExistence(timeout: 4) {
+            springboard.buttons[button].tap()
+        }
         XCTAssertTrue(ride.pauseControl.isHittable, "something covers the started ride")
         XCTAssertFalse(app.alerts.firstMatch.exists, "the question outlived the join screen")
         XCTAssertFalse(join.exists)
