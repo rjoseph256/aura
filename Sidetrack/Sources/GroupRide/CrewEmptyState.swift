@@ -14,12 +14,18 @@ struct CrewEmptyState: View {
     /// The rider's own position is coming back from the server (ROH-305). Alone, it is the only sign
     /// that sharing works.
     var isOwnPositionLive = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The ride card has a height limit, so at the largest text sizes the words get the icon's room.
+    private var isTight: Bool { variant != .lobby && typeSize.isAccessibilitySize }
 
     var body: some View {
         VStack(spacing: SidetrackTheme.Spacing.xs) {
-            Image(systemName: "person.2.wave.2")
-                .font(.title2)
-                .foregroundStyle(SidetrackTheme.textSecondary)
+            if !isTight {
+                Image(systemName: "person.2.wave.2")
+                    .font(.title2)
+                    .foregroundStyle(SidetrackTheme.textSecondary)
+            }
             Text("Waiting for your crew…")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(SidetrackTheme.textPrimary)
@@ -29,9 +35,12 @@ struct CrewEmptyState: View {
             case let .rosterHost(code):
                 JoinCodeText(code: code, size: 22, textStyle: .title3, color: SidetrackTheme.accent)
                     .padding(.top, SidetrackTheme.Spacing.xs)
-                Text("Share this code so they can join.")
-                    .font(.footnote)
-                    .foregroundStyle(SidetrackTheme.textSecondary)
+                // Both lines together would push the code up under the turn banner.
+                if !(isTight && isOwnPositionLive) {
+                    Text("Share this code so they can join.")
+                        .font(.footnote)
+                        .foregroundStyle(SidetrackTheme.textSecondary)
+                }
             case .rosterGuest:
                 Text("Riders join from the ride they were invited to.")
                     .font(.footnote)
@@ -44,8 +53,10 @@ struct CrewEmptyState: View {
                     .padding(.top, SidetrackTheme.Spacing.xs)
             }
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, SidetrackTheme.Spacing.xl)
+        .padding(.horizontal, SidetrackTheme.Spacing.sm)
+        .padding(.vertical, isTight ? SidetrackTheme.Spacing.sm : SidetrackTheme.Spacing.xl)
     }
 }
 
