@@ -68,6 +68,14 @@ public final class RideSession: GroupLocationSink {
     /// Live-sharing health, for a non-fatal "unavailable" surface (SP3 reads it).
     public private(set) var isLive = false
 
+    /// The rider's own position came back from the server over the live channel a moment ago, so it is
+    /// reaching the crew. A snapshot doesn't count: that is a database read, not the channel.
+    public private(set) var isOwnPositionLive = false
+    /// When the newest own position that came back since the last tick was recorded, by this phone's clock.
+    private var ownPositionCameBack: Date?
+    /// Monotonic, like `lastPublish`.
+    private var ownPositionLastBack: TimeInterval?
+
     public init(rideID: UUID, selfUserID: UUID, transport: any RideSessionTransport,
                 cadence: LiveShareCadence = .init()) {
         self.rideID = rideID
@@ -116,13 +124,16 @@ public final class RideSession: GroupLocationSink {
         switch event {
         case .position(let payload):
             presence.apply(payload, now: payload.recordedAt)
+            if payload.userID == selfUserID { ownPositionCameBack = payload.recordedAt }
         case .memberLeft(let userID):
             presence.remove(userID: userID)
+            if userID == selfUserID { forgetOwnPosition() }   // left on another device
         case .connected:
             isLive = true
             await reseed()
         case .disconnected:
             isLive = false
+            forgetOwnPosition()
         case .rideStarted, .rideEnded:
             // Lifecycle reconciliation lands in a later task (optimisticPhase/
             // authoritativePhase wiring); this session doesn't track lifecycle phase yet.
@@ -182,8 +193,24 @@ public final class RideSession: GroupLocationSink {
     }
 
     /// Called by the owner's ticker to age silent peers to `dropped`.
+    /// The rider's own position is judged by the same limit.
     public func stalenessTick(now instant: RideInstant) {
         presence.tick(now: instant.date)
+        // After a gap the oldest waiting points go out first; those say nothing about now.
+        if let recordedAt = ownPositionCameBack,
+           instant.date.timeIntervalSince(recordedAt) <= cadence.droppedTimeout {
+            ownPositionLastBack = instant.monotonicSeconds
+        }
+        ownPositionCameBack = nil
+        isOwnPositionLive = ownPositionLastBack.map {
+            isLive && instant.monotonicSeconds - $0 <= cadence.droppedTimeout
+        } ?? false
+    }
+
+    private func forgetOwnPosition() {
+        ownPositionCameBack = nil
+        ownPositionLastBack = nil
+        isOwnPositionLive = false
     }
 
     /// Nothing more of this rider's goes out, including points still waiting. Not reversible:
@@ -197,5 +224,6 @@ public final class RideSession: GroupLocationSink {
         eventTask?.cancel(); eventTask = nil
         subscription?.cancel(); subscription = nil
         isLive = false
+        forgetOwnPosition()
     }
 }
