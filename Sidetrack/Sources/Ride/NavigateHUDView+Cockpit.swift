@@ -89,7 +89,8 @@ extension NavigateHUDView {
                 if showsGroupChrome, let groupSession {
                     GroupRosterSheet(rows: rosterRows(for: groupSession),
                                      joinCode: groupSession.joinCode?.rawValue,
-                                     isHost: groupSession.isHost)
+                                     isHost: groupSession.isHost,
+                                     isOwnPositionLive: groupSession.isOwnPositionLive)
                         .frame(maxHeight: hudHeight > 0
                                ? hudHeight * HUDLayoutMetrics.groupRosterMaxHeightFraction
                                : HUDLayoutMetrics.groupRosterFallbackMaxHeight,

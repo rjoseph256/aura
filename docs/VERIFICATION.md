@@ -83,3 +83,10 @@ not the default, and the PR must state why.
   alters what a device pass should look for, update DEVICE-TESTING.md in the same PR.
 - Verification issues that a ride confirms get closed with a one-line result; anything the
   ride disproves becomes a Bug issue on the spot.
+- GitHub enforces the merge rule on `main` (branch protection, since 2027-01-01), for admins too.
+  Every change goes through a PR, and four checks must pass: `SidetrackCore tests (swift test)`,
+  `App build (xcodebuild)`, `SwiftLint (--strict)` and `DB tests (pgTAP)`. The toolchain canary is
+  not required. `main` can't be force-pushed or deleted.
+- The rule knows those checks by job name. Renaming one in `ci.yml` blocks every merge until the
+  rule has the new name, so ask Rohun before you rename one. If a merge is stuck for a reason that
+  isn't the code, ask as well; don't change the rule.

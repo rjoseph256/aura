@@ -18,6 +18,7 @@ import SidetrackKit
 ///                            the lobby poll (ROH-227) fills the room live on the sim
 ///   -sidetrackDemoRemoteStart     the ride is started from elsewhere 20 s after the lobby opens:
 ///                            on the backend first, then as an event on the live channel
+///   -sidetrackDemoEcho            the live channel connects and returns the rider's own positions
 ///
 /// Caveat: the shared backend signs in asynchronously at first touch; a create/join within
 /// the first beat of process launch can race it and surface as a rejection — the sim driver
@@ -54,7 +55,11 @@ enum GroupRideDemoMode {
     }()
 
     /// One transport per process, so a demo event reaches the session that subscribed.
-    static let transport = InMemoryRideSessionTransport()
+    static let transport: InMemoryRideSessionTransport = {
+        let transport = InMemoryRideSessionTransport()
+        transport.echoesPublishedPositions = ProcessInfo.processInfo.arguments.contains("-sidetrackDemoEcho")
+        return transport
+    }()
 
     private static var remoteStartScheduled = false
 

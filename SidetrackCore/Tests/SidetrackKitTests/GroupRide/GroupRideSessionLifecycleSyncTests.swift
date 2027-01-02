@@ -94,7 +94,7 @@ struct GroupRideSessionLifecycleSyncTests {
         await session.beginLiveSession()
         transport.emit(.rideStarted)
         // let the session's owned event loop drain
-        try? await Task.sleep(nanoseconds: 50_000_000)
+        for _ in 0..<500 where session.phase != .riding { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(session.phase == .riding)
     }
 

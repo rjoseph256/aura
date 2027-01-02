@@ -19,14 +19,18 @@ struct GroupRosterSheet: View {
     /// guest line (every group rider has a `joinCode`, so code-presence alone can't tell
     /// host from guest — role is the only reliable selector).
     let isHost: Bool
+    /// Shown while nobody else is here; see `CrewEmptyState`.
+    let isOwnPositionLive: Bool
     /// Starting detent. Real presentation always starts collapsed (the default);
     /// previews use `true` to show the expanded list without a tap.
     @State private var isExpanded: Bool
 
-    init(rows: [RosterRow], joinCode: String? = nil, isHost: Bool = true, startsExpanded: Bool = false) {
+    init(rows: [RosterRow], joinCode: String? = nil, isHost: Bool = true, isOwnPositionLive: Bool = false,
+         startsExpanded: Bool = false) {
         self.rows = rows
         self.joinCode = joinCode
         self.isHost = isHost
+        self.isOwnPositionLive = isOwnPositionLive
         _isExpanded = State(initialValue: startsExpanded)
     }
 
@@ -200,7 +204,8 @@ struct GroupRosterSheet: View {
     /// your ride code" without showing a code was a dead end (review-gate finding). Selected
     /// by role, not code-presence — every group rider has a `joinCode` (gate finding).
     private var emptyState: some View {
-        CrewEmptyState(variant: (isHost && joinCode != nil) ? .rosterHost(code: joinCode!) : .rosterGuest)
+        CrewEmptyState(variant: (isHost && joinCode != nil) ? .rosterHost(code: joinCode!) : .rosterGuest,
+                       isOwnPositionLive: isOwnPositionLive)
     }
 
     @ViewBuilder private var background: some View {
