@@ -26,6 +26,31 @@ struct SavedPlacesStoreTests {
         #expect(store.isSaved(place))
     }
 
+    /// A synced record the app cannot place on a map is not shown, and is gone after the next
+    /// change. Real places and every ride stay.
+    @Test func keepsRealPlacesAndRidesBesideARecordThatIsNotOnEarth() throws {
+        let rides = try RideStore.inMemory()
+        try rides.save(Ride(kind: .freeRide, startedAt: Date(timeIntervalSince1970: 1),
+                            endedAt: Date(timeIntervalSince1970: 100), track: [], stats: .zero,
+                            routeId: nil, destinationPlaceId: nil))
+        let store = SavedPlacesStore(container: rides.container)
+        _ = store.save(Place(name: "Trace", coordinate: coordinate, category: .brewery), subtitle: nil)
+        let context = rides.container.mainContext
+        context.insert(SavedPlaceRecord(SavedPlace(
+            name: "Odd", subtitle: nil, coordinate: Coordinate(latitude: 1e300, longitude: 1),
+            category: .custom, kind: .home, savedAt: Date(timeIntervalSince1970: 5))))
+        try context.save()
+
+        store.refetch()
+        #expect(store.places.map(\.name) == ["Trace"])
+
+        let park = Place(name: "Park", coordinate: Coordinate(latitude: 40.43, longitude: -79.9), category: .custom)
+        _ = store.save(park, subtitle: nil)
+        #expect(Set(store.places.map(\.name)) == ["Trace", "Park"])
+        #expect(Set(try context.fetch(FetchDescriptor<SavedPlaceRecord>()).map(\.name)) == ["Trace", "Park"])
+        #expect(try rides.allRides().count == 1)
+    }
+
     @Test func unsaveByJitteredCoordinateRemoves() throws {
         let store = try makeStore()
         _ = store.save(Place(name: "Trace", coordinate: coordinate, category: .brewery),

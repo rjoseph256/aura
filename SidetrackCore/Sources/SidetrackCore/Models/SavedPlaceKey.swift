@@ -8,7 +8,13 @@ public struct SavedPlaceKey: Hashable, Sendable {
     public let lonE5: Int
 
     public init(_ coordinate: Coordinate) {
-        latE5 = Int((coordinate.latitude * 100_000).rounded())
-        lonE5 = Int((coordinate.longitude * 100_000).rounded())
+        latE5 = Self.bucket(coordinate.latitude)
+        lonE5 = Self.bucket(coordinate.longitude)
+    }
+
+    /// Clamps values outside `Int`'s range.
+    private static func bucket(_ degrees: Double) -> Int {
+        let scaled = (degrees * 100_000).rounded()
+        return Int(exactly: scaled) ?? (scaled > 0 ? .max : .min)
     }
 }

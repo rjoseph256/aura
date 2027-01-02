@@ -8,6 +8,9 @@ public struct Coordinate: Equatable, Codable, Sendable {
         self.latitude = latitude
         self.longitude = longitude
     }
+
+    /// Whether this is a real place: false outside ±90 / ±180, and for NaN and infinity.
+    public var isOnEarth: Bool { (-90...90).contains(latitude) && (-180...180).contains(longitude) }
 }
 
 public enum Geo {
