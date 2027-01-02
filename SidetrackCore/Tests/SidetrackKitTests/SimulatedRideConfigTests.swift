@@ -67,6 +67,13 @@ struct SimulatedRideConfigTests {
         #expect(!SimulatedRideConfig.suppressesLaunchOrphanSweep(arguments: ["App"]))
     }
 
+    @Test func simulatedOfflineDelay() {
+        #expect(SimulatedRideConfig.simulatedOfflineDelay(arguments: ["-sidetrackSimulatedOfflineAfter", "20"]) == 20)
+        #expect(SimulatedRideConfig.simulatedOfflineDelay(arguments: ["-sidetrackSimulatedOfflineAfter", "soon"]) == nil)
+        #expect(SimulatedRideConfig.simulatedOfflineDelay(arguments: ["-sidetrackSimulatedOfflineAfter"]) == nil)
+        #expect(SimulatedRideConfig.simulatedOfflineDelay(arguments: []) == nil)
+    }
+
     @Test func seedLongRideFlag() {
         #expect(SimulatedRideConfig.seedsLongRide(arguments: ["-sidetrackSeedLongRide"]))
         #expect(SimulatedRideConfig.seedsLongRide(arguments: []) == false)

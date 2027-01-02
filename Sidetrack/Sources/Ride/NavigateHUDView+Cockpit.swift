@@ -11,6 +11,12 @@ import SwiftUI
 /// The members this reaches for are declared without `private` in the main file precisely
 /// because of this split — `private` is per-file, so a cross-file extension cannot see them.
 extension NavigateHUDView {
+    /// Where the map is looking, for the offline map: the rider, or the route's start before the
+    /// first fix.
+    var riderCoordinate: [Coordinate] {
+        (coordinator.segments.lastCoordinate ?? route.geometry.first).map { [$0] } ?? []
+    }
+
     /// The formatted trip strip line, recomputed each render from the latest guidance
     /// update and the current time. nil update (pre-guidance) reads as `.starting`.
     var cruisingState: CruisingState {

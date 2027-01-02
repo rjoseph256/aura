@@ -22,6 +22,7 @@ struct HomeLiveMap: View {
     var bottomInset: CGFloat = 0
 
     @Environment(LocationService.self) private var location
+    @Environment(SettingsStore.self) private var settings
     @State private var viewport: Viewport
     /// True while OUR animation (recenter/flyTo) drives the camera, so its `onCameraChanged`
     /// callbacks don't get counted as a user pan (which would re-show the recenter button).
@@ -89,7 +90,7 @@ struct HomeLiveMap: View {
                 .allowOverlapWithPuck(true)
             }
         }
-        .mapStyle(SidetrackKit.MapStyle.terrain.mapboxStyle)
+        .mapStyle((settings.showsOfflineMap(at: [model.liveCamera.center]) ? SidetrackKit.MapStyle.dark : .terrain).mapboxStyle)
         .gestureOptions(GestureOptions(rotateEnabled: false, pitchEnabled: false))
         // Enforce zoom bounds on the MAP (not just clamp state) so a pinch can't exceed them.
         .cameraBounds(CameraBoundsOptions(maxZoom: HomeMapCamera.maxZoom, minZoom: HomeMapCamera.minZoom))
@@ -196,4 +197,5 @@ struct DestinationPinView: View {
                                 category: .custom, kind: .home, savedAt: Date())
     return HomeLiveMap(model: model, savedPlaces: [savedPlace])
         .environment(LocationService())
+        .environment(SettingsStore())
 }

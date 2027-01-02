@@ -73,6 +73,16 @@ public struct SimulatedRideConfig: Equatable, Sendable {
         arguments.contains("-sidetrackSeedUnfinishedRide")
     }
 
+    /// "-sidetrackSimulatedOfflineAfter <seconds>" → DEBUG builds report the network as lost that
+    /// long after launch. The simulator shares the Mac's network, so this is how the offline map
+    /// switch is seen there. Only the signal is faked; the download lookup and waits are real.
+    public static func simulatedOfflineDelay(arguments: [String]) -> Double? {
+        guard let index = arguments.firstIndex(of: "-sidetrackSimulatedOfflineAfter"),
+              arguments.indices.contains(index + 1),
+              let seconds = Double(arguments[index + 1]), seconds >= 0 else { return nil }
+        return seconds
+    }
+
     /// Process-wide values, parsed once. MainActor confines the lazy statics under Swift 6.
     @MainActor public static let current = parse(arguments: ProcessInfo.processInfo.arguments)
     @MainActor public static let currentForcesInMemoryStore =
@@ -81,6 +91,8 @@ public struct SimulatedRideConfig: Equatable, Sendable {
         suppressesOrphanSweep(arguments: ProcessInfo.processInfo.arguments)
     @MainActor public static let currentSuppressesLaunchOrphanSweep =
         suppressesLaunchOrphanSweep(arguments: ProcessInfo.processInfo.arguments)
+    @MainActor public static let currentSimulatedOfflineDelay =
+        simulatedOfflineDelay(arguments: ProcessInfo.processInfo.arguments)
     @MainActor public static let currentSeedsLongRide = seedsLongRide(arguments: ProcessInfo.processInfo.arguments)
     @MainActor public static let currentSeedsUnfinishedRide =
         seedsUnfinishedRide(arguments: ProcessInfo.processInfo.arguments)

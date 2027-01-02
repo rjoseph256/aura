@@ -77,7 +77,8 @@ final class MapboxTerrainSnapshotter: TerrainSnapshotRendering {
                 }
             }
         }
-        if let image, let data = image.pngData() {
+        // A replaced request may have rendered blank (its style cannot load offline); don't keep it.
+        if !Task.isCancelled, let image, let data = image.pngData() {
             cache.write(data, for: request.cacheKey)
             cache.prune(toMaxBytes: TerrainSnapshotDiskCache.defaultMaxBytes)
         }

@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import MapboxMaps
+import SidetrackKit
 
 /// Downloads a Pittsburgh tile region (dark style, z10–16) for offline display.
 @MainActor
@@ -10,14 +11,16 @@ final class OfflineMapManager: ObservableObject {
     @Published var phase: Phase = .idle
     @Published var progress: Double = 0   // 0...1
 
-    // Pittsburgh bounding box: SW (40.36, -80.10) — NE (40.50, -79.86)
-    static let sw = CLLocationCoordinate2D(latitude: 40.36, longitude: -80.10)
-    static let ne = CLLocationCoordinate2D(latitude: 40.50, longitude: -79.86)
+    // The box comes from the package, so the download and the offline switch cannot disagree.
+    static let sw = CLLocationCoordinate2D(latitude: OfflineMapArea.pittsburgh.southWest.latitude,
+                                           longitude: OfflineMapArea.pittsburgh.southWest.longitude)
+    static let ne = CLLocationCoordinate2D(latitude: OfflineMapArea.pittsburgh.northEast.latitude,
+                                           longitude: OfflineMapArea.pittsburgh.northEast.longitude)
 
     private let tileStore = TileStore.default
     private let offlineManager = OfflineManager()
     private var download: Cancelable?
-    private static let regionId = "aura.pittsburgh"
+    static let regionId = "aura.pittsburgh"
 
     func downloadPittsburgh() {
         guard phase != .downloading else { return }
@@ -59,20 +62,31 @@ final class OfflineMapManager: ObservableObject {
                 case .success: failure = nil
                 case .failure(let error): failure = error.localizedDescription
                 }
-                Task { @MainActor [weak self] in
-                    if let failure {
-                        self?.phase = .failed(failure)
-                    } else {
-                        self?.progress = 1
-                        self?.phase = .finished
-                    }
-                }
+                Task { @MainActor [weak self] in self?.tilesEnded(failure: failure) }
             })
+    }
 
-        // Optional polish: also cache the dark style itself so it renders fully offline.
-        if let stylePackOptions = StylePackLoadOptions(glyphsRasterizationMode: .ideographsRasterizedLocally) {
-            offlineManager.loadStylePack(for: .dark, loadOptions: stylePackOptions, completion: { @Sendable _ in })
+    /// The tiles are in; fetch the dark style. `OfflineMapSwitch` needs both, so the screen must
+    /// not say "Downloaded" until both are here.
+    private func tilesEnded(failure: String?) {
+        guard phase == .downloading else { return }   // cancelled meanwhile
+        if let failure { phase = .failed(failure); return }
+        progress = 1
+        guard let options = StylePackLoadOptions(glyphsRasterizationMode: .ideographsRasterizedLocally) else {
+            phase = .failed("Could not build style pack load options")
+            return
         }
+        download = offlineManager.loadStylePack(for: .dark, loadOptions: options, completion: { @Sendable [weak self] result in
+            let failure: String?
+            switch result {
+            case .success: failure = nil
+            case .failure(let error): failure = error.localizedDescription
+            }
+            Task { @MainActor [weak self] in
+                guard let self, self.phase == .downloading else { return }
+                self.phase = failure.map(Phase.failed) ?? .finished
+            }
+        })
     }
 
     /// Cancels an in-flight download so the manager isn't kept alive by the tile store

@@ -35,6 +35,10 @@ struct ReplayMap: View {
     private static let sourceID = "sidetrack-replay-route"
 
     var body: some View {
+        // Outside the timeline: this walks the whole route, and the closure runs every frame.
+        let mapStyle = settings.displayedMapStyle(showing: lines.joined().lazy.map {
+            Coordinate(latitude: $0.latitude, longitude: $0.longitude)
+        }).mapboxStyle
         TimelineView(.animation(paused: !playback.isPlaying)) { context in
             let sample = timeline.sample(at: playback.fraction(at: context.date))
             Map(viewport: $viewport) {
@@ -83,7 +87,7 @@ struct ReplayMap: View {
             .onMapIdle { _ in if fitApplied { programmatic = false } }
             .gestureOptions(gestureOptions)
             .ornamentOptions(ornamentOptions)
-            .mapStyle(settings.mapStyle.mapboxStyle)
+            .mapStyle(mapStyle)
             .overlay(alignment: .bottomLeading) {
                 if case let .hold(kind, seconds) = sample.phase {
                     Text(ReplayReadout.holdLabel(kind: kind, seconds: seconds))
