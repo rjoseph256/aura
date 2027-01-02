@@ -31,6 +31,7 @@ struct GroupRideFlowView: View {
     /// before the ride ended (show a dedicated ended surface instead of a blank/wrong screen).
     /// Set once, in `ridingContainer`'s `.task`, the first time this view enters `.riding`.
     @State private var didEnterRiding = false
+    @State private var didInvokeEntry = false
 
     init(entry: GroupRideEntry) {
         self.entry = entry
@@ -39,7 +40,14 @@ struct GroupRideFlowView: View {
 
     var body: some View {
         content
-            .task { await invokeEntry() }
+            .task {
+                // `.task` runs again whenever a screen above this one is popped. Entering twice
+                // would start a second ride and strand the crew in the first, or rejoin a ride
+                // with no tap. Retries go through their own buttons.
+                guard !didInvokeEntry else { return }
+                didInvokeEntry = true
+                await invokeEntry()
+            }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     Task { await session.reconcileFromStatus() }
