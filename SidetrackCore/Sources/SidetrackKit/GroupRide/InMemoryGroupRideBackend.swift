@@ -1,37 +1,60 @@
 import Foundation
 import SidetrackCore
 
+/// A value that any thread may read or change, one at a time. Each access is safe by itself;
+/// reading and then writing are still two accesses. For `InMemoryGroupRideBackend.Store`.
+@propertyWrapper
+public struct Locked<Value: Sendable>: Sendable {
+    private final class Box: @unchecked Sendable {
+        let lock = NSLock()
+        var value: Value
+        init(_ value: Value) { self.value = value }
+    }
+    private let box: Box
+
+    public init(wrappedValue: Value) { box = Box(wrappedValue) }
+
+    public var wrappedValue: Value {
+        get { box.lock.withLock { box.value } }
+        nonmutating _modify {
+            box.lock.lock()
+            defer { box.lock.unlock() }
+            yield &box.value
+        }
+    }
+}
+
 public final actor InMemoryGroupRideBackend: GroupRideBackend {
     /// Public so the app target's DEBUG demo mode (`GroupRideDemoMode`) can set spies;
     /// tests keep using `@testable import SidetrackKit`. Only the specific spies the demo
     /// mode touches (`forceJoinError`, `hangJoin`, `hangCreate`) are `public` — everything
     /// else on `Store` stays `internal`, visible to tests only.
     public final class Store: @unchecked Sendable {
-        var rides: [UUID: GroupRide] = [:]
-        var members: [UUID: [UUID]] = [:]   // rideID -> [userID]
-        var codes: [String: UUID] = [:]     // joinCode -> rideID
-        var routes: [UUID: Data] = [:]       // rideID -> route bytes; absent = open ride
-        var names: [UUID: String] = [:]      // userID -> display name
-        var leaveCalled = false              // test spy
-        var forceCreateError: GroupRideError?    // test spy
-        var forceRenameError: GroupRideError?    // test spy
-        var forceDeleteError: GroupRideError?    // test spy
-        var forceStartError: GroupRideError?     // test spy
-        var forceRosterError: GroupRideError?    // test spy
-        var forceEndError: GroupRideError?       // test spy, one-shot: cleared on throw so a retry succeeds
-        var forceLeaveError: GroupRideError?     // test spy, stays set until cleared
-        public var forceJoinError: GroupRideError?   // test spy; public — see type doc
-        var hangEndLeave = false                          // test spy: park endRide/leaveRide until cancelled
-        public var hangJoin = false   // test spy: park joinRide until cancelled; public — see type doc
-        public var hangCreate = false   // test spy: park createRide until cancelled; public — see type doc
-        var beforeLeaveLands: (@Sendable () async -> Void)?    // test spy: holds a leave the server already has
-        var beforeStatusReturns: (@Sendable () async -> Void)?   // test spy: holds a status answer
-        var beforeStartReturns: (@Sendable () async -> Void)?    // test spy: holds a start answer
-        var beforeRosterReturns: (@Sendable () async -> Void)?   // test spy: holds a roster answer
-        var onEndLeaveEntered: (@Sendable () -> Void)?    // test spy: fired when end/leave is entered
-        var endLeaveCallCount = 0                          // test spy: how many times end/leave ran
-        var rosterCallCount = 0   // test spy: how many times roster() ran
-        var joinCallCount = 0   // test spy: how many times joinRide was entered
+        @Locked var rides: [UUID: GroupRide] = [:]
+        @Locked var members: [UUID: [UUID]] = [:]   // rideID -> [userID]
+        @Locked var codes: [String: UUID] = [:]     // joinCode -> rideID
+        @Locked var routes: [UUID: Data] = [:]       // rideID -> route bytes; absent = open ride
+        @Locked var names: [UUID: String] = [:]      // userID -> display name
+        @Locked var leaveCalled = false              // test spy
+        @Locked var forceCreateError: GroupRideError?    // test spy
+        @Locked var forceRenameError: GroupRideError?    // test spy
+        @Locked var forceDeleteError: GroupRideError?    // test spy
+        @Locked var forceStartError: GroupRideError?     // test spy
+        @Locked var forceRosterError: GroupRideError?    // test spy
+        @Locked var forceEndError: GroupRideError?       // test spy, one-shot: cleared on throw so a retry succeeds
+        @Locked var forceLeaveError: GroupRideError?     // test spy, stays set until cleared
+        @Locked public var forceJoinError: GroupRideError?   // test spy; public — see type doc
+        @Locked var hangEndLeave = false                          // test spy: park endRide/leaveRide until cancelled
+        @Locked public var hangJoin = false   // test spy: park joinRide until cancelled; public — see type doc
+        @Locked public var hangCreate = false   // test spy: park createRide until cancelled; public — see type doc
+        @Locked var beforeLeaveLands: (@Sendable () async -> Void)?    // test spy: holds a leave the server already has
+        @Locked var beforeStatusReturns: (@Sendable () async -> Void)?   // test spy: holds a status answer
+        @Locked var beforeStartReturns: (@Sendable () async -> Void)?    // test spy: holds a start answer
+        @Locked var beforeRosterReturns: (@Sendable () async -> Void)?   // test spy: holds a roster answer
+        @Locked var onEndLeaveEntered: (@Sendable () -> Void)?    // test spy: fired when end/leave is entered
+        @Locked var endLeaveCallCount = 0                          // test spy: how many times end/leave ran
+        @Locked var rosterCallCount = 0   // test spy: how many times roster() ran
+        @Locked var joinCallCount = 0   // test spy: how many times joinRide was entered
 
         // Auth-state seam (added Task 2). The signed-in id and its observers live
         // here (not on the actor) so `cachedUserID` can be `nonisolated` while
@@ -41,15 +64,8 @@ public final actor InMemoryGroupRideBackend: GroupRideBackend {
         var authContinuations: [UUID: AsyncStream<AuthChange>.Continuation] = [:]
     }
     // nonisolated so `init(sharing:)` can read it synchronously across actors;
-    // `Store` is @unchecked Sendable. The `currentUserID`/`authContinuations` pair is the
-    // only state actually covered by `lock` — everything else, including the plain `var`
-    // call-count spies (`rosterCallCount`, `joinCallCount`, `endLeaveCallCount`), is written
-    // on this actor's isolation and read unsynchronized from MainActor test code. That is a
-    // real data race by Swift's rules, not one `Store` structurally prevents; it is only
-    // safe in practice because tests read a counter after a settle loop has already observed
-    // its effect (the roster/peer count it gates), which happens-after the actor's write on
-    // the same async sequencing. Treat these counters as best-effort test spies meant to be
-    // read after quiescence, never under real concurrent access.
+    // `Store` is @unchecked Sendable: two backends can share one store and tests read it from the
+    // main actor meanwhile, so every field is behind a lock.
     //
     // Also `public`, for the same DEBUG-demo-mode reason as `Store` itself (see its doc).
     public nonisolated let store: Store
