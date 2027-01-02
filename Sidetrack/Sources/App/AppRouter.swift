@@ -145,10 +145,7 @@ final class AppRouter {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        if let data = defaults.data(forKey: Self.recentsKey),
-           let decoded = try? JSONDecoder().decode([Place].self, from: data) {
-            recents = decoded
-        }
+        if let data = defaults.data(forKey: Self.recentsKey) { recents = RecentPlaces.decode(data) }
     }
 
     func remember(_ place: Place) {

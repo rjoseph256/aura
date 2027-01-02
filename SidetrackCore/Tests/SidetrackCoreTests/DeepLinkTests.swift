@@ -14,6 +14,17 @@ struct DeepLinkTests {
         #expect(parse("aura://ride") == .freeRide)
     }
 
+    @Test(arguments: ["lat=1e300&lng=1", "lat=1&lng=-1e300", "lat=nan&lng=1", "lat=1&lng=inf",
+                      "lat=90.1&lng=0", "lat=0&lng=-180.1"])
+    func previewNeedsAPlaceOnEarth(query: String) {
+        #expect(parse("aura://preview?\(query)&name=A") == nil)
+    }
+
+    @Test(arguments: ["lat=90&lng=180", "lat=-90&lng=-180"])
+    func previewAcceptsTheEdgesOfTheMap(query: String) {
+        #expect(parse("aura://preview?\(query)&name=A") != nil)
+    }
+
     @Test func parsesPreviewIntoPlace() {
         guard case let .preview(place)? =
                 parse("aura://preview?lat=40.44&lng=-79.99&name=Church%20Brew%20Works") else {

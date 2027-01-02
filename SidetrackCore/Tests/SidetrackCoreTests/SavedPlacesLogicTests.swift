@@ -93,6 +93,15 @@ struct SavedPlacesLogicTests {
         #expect(list[0].name == "A latest")
     }
 
+    @Test func reconciledKeepsOnlyPlacesOnEarth() {
+        let real = favorite("Trace", lat: 40.44, lon: -79.99, savedAt: 1)
+        let pole = favorite("Pole", lat: -90, lon: 180, savedAt: 2)
+        let odd = [(1e300, 1), (1, -1e300), (Double.nan, 1), (1, .infinity), (999, 0)].map {
+            favorite("Odd", lat: $0.0, lon: $0.1, savedAt: 3, kind: .home)
+        }
+        #expect(SavedPlacesLogic.reconciled([real] + odd + [pole]) == [pole, real])
+    }
+
     @Test func reconciledCollapsesKeyDoublesKeepingNewest() {
         let a = favorite("First", lat: 40.44060, lon: -79.99590, savedAt: 1)
         let b = favorite("Second", lat: 40.440601, lon: -79.995899, savedAt: 9)

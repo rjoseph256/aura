@@ -86,11 +86,12 @@ public enum SavedPlacesLogic {
 
     /// Read-side pass that absorbs CloudKit merge artifacts: id doubles
     /// (backup-restore), key doubles (two devices saving one spot), and a
-    /// two-Home merge. Keeps the newest of each; never writes back — the next
-    /// genuine mutation persists the reconciled list. Sorted Home-first, then
-    /// savedAt descending.
+    /// two-Home merge. Drops places that are not on Earth and keeps the newest
+    /// of each; never writes back — the next genuine mutation persists the
+    /// reconciled list. Sorted Home-first, then savedAt descending.
     public static func reconciled(_ list: [SavedPlace]) -> [SavedPlace] {
         var byID: [UUID: SavedPlace] = [:]
+        let list = list.filter(\.coordinate.isOnEarth)
         for item in list where (byID[item.id].map { $0.savedAt <= item.savedAt } ?? true) {
             byID[item.id] = item
         }

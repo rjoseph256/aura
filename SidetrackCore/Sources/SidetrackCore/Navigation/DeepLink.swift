@@ -40,9 +40,9 @@ public enum DeepLink: Equatable, Sendable {
               let name = value("name"), !name.isEmpty else {
             return nil
         }
-        let place = Place(name: name,
-                          coordinate: Coordinate(latitude: lat, longitude: lng),
-                          category: .custom)
+        let coordinate = Coordinate(latitude: lat, longitude: lng)
+        guard coordinate.isOnEarth else { return nil }
+        let place = Place(name: name, coordinate: coordinate, category: .custom)
         return .preview(place)
     }
 
