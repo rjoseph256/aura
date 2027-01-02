@@ -6,7 +6,7 @@ from pathlib import Path
 CATEGORIES = {"viewpoint", "water", "park", "cafe", "mural", "climb", "historic", "landmark"}
 BBOX = (40.30, 40.55, -80.20, -79.80)  # min_lat, max_lat, min_lon, max_lon
 SLUG_RE = __import__("re").compile(r"^[a-z0-9-]+$")
-DEFAULT_OUT = Path(__file__).resolve().parents[2] / "AuraCore/Sources/AuraKit/Resources/gems.json"
+DEFAULT_OUT = Path(__file__).resolve().parents[2] / "SidetrackCore/Sources/SidetrackKit/Resources/gems.json"
 FIELDS = ["slug", "name", "category", "tier", "why", "photo", "attribution", "lat", "lon", "query"]
 
 def _nfc(s): return unicodedata.normalize("NFC", s.strip())

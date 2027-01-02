@@ -11,7 +11,7 @@ a device to catch in this repo. Everything else Claude verifies and calls, with 
 
 ## Tier 0 — gate-only
 
-Pure logic in AuraCore/AuraKit with unit tests, refactors that change no behavior, comments
+Pure logic in SidetrackCore/SidetrackKit with unit tests, refactors that change no behavior, comments
 and docs, CI/tooling/scripts, migrations covered by pgTAP.
 
 **Evidence:** the quality gate — package tests + SwiftLint, plus an app build when the app

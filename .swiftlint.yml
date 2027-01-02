@@ -1,13 +1,13 @@
-# SwiftLint configuration for Aura. CI runs `swiftlint --strict`; any violation,
+# SwiftLint configuration for Sidetrack. CI runs `swiftlint --strict`; any violation,
 # warning or error, fails the build. The team decision is to keep SwiftLint's
 # default rule set and tune only the rules that clash with established
 # conventions in this codebase. Each tuning is documented inline.
 
 included:
-  - AuraCore/Sources
-  - AuraCore/Tests
-  - Aura/Sources
-  - Aura/Widgets
+  - SidetrackCore/Sources
+  - SidetrackCore/Tests
+  - Sidetrack/Sources
+  - Sidetrack/Widgets
 
 excluded:
   - .build
@@ -60,9 +60,9 @@ custom_rules:
     match_kinds:
       - identifier
     excluded:
-      - "Aura/Sources/Theme/.*"
-      - "Aura/Sources/GroupRide/GroupLobbyView\\.swift"   # lobby card — manual a11y branch; deliberate, the one sanctioned frosted card outside Theme (DESIGN.md)
-      - "Aura/Sources/GroupRide/GroupRosterSheet\\.swift"  # roster card — same treatment, same rationale; settled, not pending any later slice
-      - "Aura/Widgets/.*"                                   # pre-emptive: widget surfaces legitimately use system materials
+      - "Sidetrack/Sources/Theme/.*"
+      - "Sidetrack/Sources/GroupRide/GroupLobbyView\\.swift"   # lobby card — manual a11y branch; deliberate, the one sanctioned frosted card outside Theme (DESIGN.md)
+      - "Sidetrack/Sources/GroupRide/GroupRosterSheet\\.swift"  # roster card — same treatment, same rationale; settled, not pending any later slice
+      - "Sidetrack/Widgets/.*"                                   # pre-emptive: widget surfaces legitimately use system materials
     message: "Map-floating chips use .mapChip (ROH-222); frosted material is reserved for Theme controls, the lobby/roster cards, and widget surfaces."
     severity: error

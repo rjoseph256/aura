@@ -17,7 +17,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SCAN_ROOTS=(AuraCore/Sources Aura/Sources Aura/Widgets)
+SCAN_ROOTS=(SidetrackCore/Sources Sidetrack/Sources Sidetrack/Widgets)
 
 # Detector: reads `path:line:content` (or raw) lines on stdin, strips from the first `//` to end
 # of line (so a doc comment or a trailing-comment mention doesn't trip the guard), and prints any
@@ -60,7 +60,7 @@ done
 offenders=$(grep -rn \
   -E '(-[[:space:]]*[A-Za-z_.]*[Pp]ausedSeconds)|(addingTimeInterval\([A-Za-z_.]*[Pp]ausedSeconds)|(betweenStamps)' \
   --include='*.swift' "${SCAN_ROOTS[@]}" \
-  | grep -v 'AuraCore/Sources/AuraCore/Ride/RideDuration.swift' \
+  | grep -v 'SidetrackCore/Sources/SidetrackCore/Ride/RideDuration.swift' \
   | detect || true)
 
 if [ -n "$offenders" ]; then

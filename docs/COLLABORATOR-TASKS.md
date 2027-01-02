@@ -77,7 +77,7 @@ Ranked. None of these has an assignee.
 | [ROH-115](https://linear.app/rohun/issue/ROH-115) | M | Profiling, answer first and fix only if warranted. Unblocks ROH-237 |
 | [ROH-78](https://linear.app/rohun/issue/ROH-78) | M | Contained fix, and the PO decision is recorded on the issue |
 | [ROH-14](https://linear.app/rohun/issue/ROH-14) | L | Real feature, self-contained. Needs one phone |
-| [ROH-21](https://linear.app/rohun/issue/ROH-21) | M | Lives entirely in AuraWidgets |
+| [ROH-21](https://linear.app/rohun/issue/ROH-21) | M | Lives entirely in SidetrackWidgets |
 | [ROH-23](https://linear.app/rohun/issue/ROH-23) + [ROH-56](https://linear.app/rohun/issue/ROH-56) | M | Haptics pair, pure engine plus one setting. Feel check needs one phone |
 
 ### ROH-104 (Low, Bug) — swallowed decode failures in the migration plan
@@ -95,7 +95,7 @@ code is written.
 
 `SupabaseGroupRideBackend` maps Postgres `not host` and `not a member` raises to
 `GroupRideError.notHost` and `.notMember`, which `GroupRideSession.finishRide` depends on for
-its already-gone-is-success branch. The AuraKit tests structurally cannot catch a regression
+its already-gone-is-success branch. The SidetrackKit tests structurally cannot catch a regression
 because `InMemoryGroupRideBackend` throws the typed errors directly. A revert to a raw
 `PostgrestError` would stay green and be dead in production, which is exactly the Critical this
 came out of.
@@ -146,7 +146,7 @@ capability.
 ### ROH-21 (Low) and ROH-22 — widget configurability
 
 ROH-21 is `AppIntentConfiguration` over the existing static widgets and stays inside
-AuraWidgets. Verify on the device or simulator. Skip ROH-22's push-reload half, which needs
+SidetrackWidgets. Verify on the device or simulator. Skip ROH-22's push-reload half, which needs
 APNs under the owner's account, unless the Control Center control is split out first.
 
 ### ROH-23 + ROH-56 (Low) — the haptics pair
@@ -248,7 +248,7 @@ matter what the global one decides. The stock edit is one line early in
 `~/.claude/hooks/agent-gate.sh`:
 
 ```sh
-# Aura carries its own TaskCompleted wrapper (ROH-157): let the project hook run the gate.
+# Sidetrack carries its own TaskCompleted wrapper (ROH-157): let the project hook run the gate.
 [[ -f .claude/hooks/aura-task-gate.sh ]] && exit 0
 ```
 
@@ -289,7 +289,7 @@ a blocked-task message is slower than not tripping it.
 - SwiftLint pinned to 0.64.1, not Homebrew's current. `scripts/lint.sh` runs it. There is a
   custom rule banning `async` closure default arguments (ROH-110); if it fires, default the
   parameter to nil and build the closure inside the module rather than working around the rule.
-- `swift test --no-parallel` in `AuraCore`. Any new suite that builds a SwiftData container
+- `swift test --no-parallel` in `SidetrackCore`. Any new suite that builds a SwiftData container
   needs the `.swiftDataSerialized` trait, or it flakes against every other suite that registers
   the same entity descriptions. `scripts/golden-ride.sh` is the local end-to-end ride gate.
 

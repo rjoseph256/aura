@@ -1,6 +1,6 @@
 # Sidetrack — project instructions
 
-The app was called Aura until 2027-01-01. Before renaming anything that still says Aura, read
+The app was called Sidetrack until 2027-01-01. Before renaming anything that still says Sidetrack, read
 [docs/NAMING.md](docs/NAMING.md): some of those names hold riders' data and never change.
 
 ## Development flow: use the Linear board (required)

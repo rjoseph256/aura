@@ -3,7 +3,7 @@
 
 For each curated Tier-3 hero (QUERIES) and each curated Tier-2 target (TIER2_QUERIES)
 in gems.json, searches Commons for an image, accepts only freely-licensed files
-(PD / CC0 / CC BY / CC BY-SA, never NC/ND), downloads it into the Aura app target's
+(PD / CC0 / CC BY / CC BY-SA, never NC/ND), downloads it into the Sidetrack app target's
 asset catalog as gem-<slug>, records the source+license+author in PHOTO_LICENSES.md,
 and writes photo/attribution back into gems.tsv. Tier-2 uses a leaner width than Tier-3
 to bound bundle growth.
@@ -19,11 +19,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GEMS_JSON = ROOT / "AuraCore/Sources/AuraKit/Resources/gems.json"
+GEMS_JSON = ROOT / "SidetrackCore/Sources/SidetrackKit/Resources/gems.json"
 TSV = HERE / "gems.tsv"
-CATALOG = ROOT / "Aura/Resources/GemPhotos.xcassets"
+CATALOG = ROOT / "Sidetrack/Resources/GemPhotos.xcassets"
 LICENSES_MD = HERE / "PHOTO_LICENSES.md"
-UA = "aura-gem-authoring/1.0 (https://linear.app/rohun; dev contact)"
+UA = "sidetrack-gem-authoring/1.0 (https://linear.app/rohun; dev contact)"
 API = "https://commons.wikimedia.org/w/api.php"
 
 # Per-gem Commons search terms (more precise than the display name alone).

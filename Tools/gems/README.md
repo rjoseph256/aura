@@ -3,7 +3,7 @@
 The curated gems shown in the Explore / nearby-gems surface come from this folder.
 `gems.tsv` is the source of truth; `gems.json` is a generated build artifact.
 
-**Do not hand-edit `AuraCore/Sources/AuraKit/Resources/gems.json`.** Edit `gems.tsv`
+**Do not hand-edit `SidetrackCore/Sources/SidetrackKit/Resources/gems.json`.** Edit `gems.tsv`
 and regenerate.
 
 ## Workflow
@@ -21,7 +21,7 @@ and regenerate.
    ```
    python3 build_gems.py
    ```
-   This writes `AuraCore/Sources/AuraKit/Resources/gems.json`. It is deterministic and
+   This writes `SidetrackCore/Sources/SidetrackKit/Resources/gems.json`. It is deterministic and
    network-free — re-running on an unchanged TSV produces byte-identical output.
 
 ## TSV columns
@@ -81,10 +81,10 @@ Record each image's source URL and license in `PHOTO_LICENSES.md`. Set `photo=ge
 and `attribution=<Author> / <License> via Wikimedia Commons` (or `PD` for public-domain/CC0,
 which renders no credit line). `fetch_photos.py` writes this format automatically.
 
-**Photo assets MUST belong to the Aura app target** (`Aura/Resources/GemPhotos.xcassets`),
-named exactly `gem-<slug>` — never AuraCore/AuraKit. `GemDetailSheet` calls `UIImage(named:)`
+**Photo assets MUST belong to the Sidetrack app target** (`Sidetrack/Resources/GemPhotos.xcassets`),
+named exactly `gem-<slug>` — never SidetrackCore/SidetrackKit. `GemDetailSheet` calls `UIImage(named:)`
 with no bundle argument, which searches `Bundle.main` only; an asset in a package target
-resolves to `nil` and the photo **silently** won't render. Verify: Xcode → Aura target →
+resolves to `nil` and the photo **silently** won't render. Verify: Xcode → Sidetrack target →
 Build Phases → Copy Bundle Resources.
 
 Tier-1/2 gems are photoless this pass (a deliberate v1 choice — photos are the Tier-3

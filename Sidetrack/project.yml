@@ -1,0 +1,177 @@
+name: Sidetrack
+options:
+  bundleIdPrefix: com.rohunjoseph
+  deploymentTarget:
+    iOS: "26.0"
+  # The generated project is not in git, so its lockfile isn't either, and a fresh clone used to
+  # resolve whatever was newest. On 2027-01-01 that stopped working: swift-issue-reporting 2.1.2
+  # clashes with xctest-dynamic-overlay. Sidetrack/Package.resolved holds the versions the phones run.
+  # To update: resolve in Xcode, build, then copy the project's Package.resolved back over it.
+  postGenCommand: mkdir -p Sidetrack.xcodeproj/project.xcworkspace/xcshareddata/swiftpm && cp Package.resolved Sidetrack.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+packages:
+  SidetrackCore:
+    path: ../SidetrackCore
+  MapboxMaps:
+    url: https://github.com/mapbox/mapbox-maps-ios.git
+    majorVersion: 11.0.0
+  MapboxNavigation:
+    url: https://github.com/mapbox/mapbox-navigation-ios.git
+    exactVersion: 3.28.0   # transitively exact-pins mapbox-maps-ios 11.28.0 — the
+                           # version the identity-carriers spec's API checks used.
+                           # lineTrimColor is @_spi(Experimental) there; the route
+                           # design avoids it on purpose (dim under-layer, no SPI).
+  MapboxSearch:
+    url: https://github.com/mapbox/search-ios.git
+    exactVersion: 2.28.0   # its exact mapbox-common pin must match maps 11.28.0's
+                           # (both 24.28.0); a floating search can break resolution.
+  Supabase:
+    url: https://github.com/supabase/supabase-swift.git
+    majorVersion: 2.0.0
+# Project-level signing so both the app and the SidetrackWidgets extension share one
+# team. Committed here (not just set in Xcode) so it survives `xcodegen generate`,
+# which would otherwise wipe a team set through the Xcode UI on every regen.
+settings:
+  base:
+    DEVELOPMENT_TEAM: C3LFTV2QYK
+    CODE_SIGN_STYLE: Automatic
+    # Pinned at project level too. Every target already sets this, but without a
+    # project-level value XcodeGen writes its own default (5.0) into the generated
+    # Debug/Release configs, which reads like a real mixed-language-mode setup when
+    # you grep the .pbxproj. It never reached compiled code; this removes the signal.
+    SWIFT_VERSION: "6.0"
+    # One version for the app and the widget extension: Apple rejects an upload whose
+    # extension version differs from the app's. Both Info.plists read these. The build
+    # number is overridden per upload (`CURRENT_PROJECT_VERSION=…` on the xcodebuild line).
+    # The name riders see, everywhere. "Sidetrack" stays the internal name (see AppName.swift).
+    APP_DISPLAY_NAME: "Sidetrack"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Sidetrack:
+    type: application
+    platform: iOS
+    # Signing defaults come from the project settings above. A Mac with its own certificate and
+    # profiles overrides them in a git-ignored file; see Config/Signing.xcconfig.
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - Sources
+      - path: Resources
+        excludes:
+          - Info.plist
+          - MapboxAccessToken
+          - Fonts
+          - Sidetrack.entitlements
+      # Bundled Saira Condensed faces (OFL) — classified as resources and
+      # registered via UIAppFonts in Resources/Info.plist.
+      - path: Resources/Fonts
+      # Extension-less token file: force it into the resources copy phase
+      # so the bundled pk.… token ships in the .app (XcodeGen won't classify
+      # an extension-less file as a resource on its own).
+      - path: Resources/MapboxAccessToken
+        buildPhase: resources
+    dependencies:
+      # Embeds the Live Activity / widget extension into the app bundle.
+      - target: SidetrackWidgets
+      - package: SidetrackCore
+        product: SidetrackCore
+      - package: SidetrackCore
+        product: SidetrackKit
+      - package: MapboxMaps
+        product: MapboxMaps
+      - package: MapboxNavigation
+        product: MapboxNavigationCore
+      - package: MapboxNavigation
+        product: MapboxNavigationUIKit
+      - package: MapboxNavigation
+        product: MapboxDirections
+      - package: MapboxSearch
+        product: MapboxSearch
+      - package: MapboxSearch
+        product: MapboxSearchUI
+      - package: Supabase
+        product: Supabase
+    settings:
+      base:
+        INFOPLIST_FILE: Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Resources/Sidetrack.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.rohunjoseph.aura
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "6.0"
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # App icon lives in Resources/Assets.xcassets/AppIcon.appiconset
+        # (single 1024×1024 universal image; the system generates all sizes).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  # Live Activity / Dynamic Island host. WidgetKit extension that renders the
+  # in-progress-ride Live Activity. Depends only on the pure SidetrackKit/SidetrackCore layers
+  # (no Mapbox); shares the ActivityAttributes contract and SidetrackTheme with the app so
+  # the activity reads like a slice of the HUD.
+  SidetrackWidgets:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - path: Widgets
+        excludes:
+          - Info.plist
+          - SidetrackWidgets.entitlements
+      # Shared with the app so both sides compile the same Live Activity contract / theme.
+      - path: Sources/LiveActivity/RideActivityAttributes.swift
+      - path: Sources/Theme/SidetrackTheme.swift
+      - path: Sources/Theme/StatPair.swift
+      - path: Sources/Shared/RouteThumbnail.swift
+      # The no-end-recorded marker (ROH-107). Shared so the widget shows a sighted rider the
+      # same marker every in-app surface does, from the same copy helper.
+      - path: Sources/Shared/UnfinishedRideBadge.swift
+      # Bundled Saira Condensed faces (OFL), registered via Widgets/Info.plist
+      # UIAppFonts so the Live Activity can render cockpit numerals.
+      - path: Resources/Fonts
+    dependencies:
+      - package: SidetrackCore
+        product: SidetrackCore
+      - package: SidetrackCore
+        product: SidetrackKit
+    settings:
+      base:
+        INFOPLIST_FILE: Widgets/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.rohunjoseph.aura.AuraWidgets
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: Widgets/SidetrackWidgets.entitlements
+        SWIFT_VERSION: "6.0"
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+
+  SidetrackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Sidetrack
+      - package: SidetrackCore
+        product: SidetrackKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rohunjoseph.aura.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: Sidetrack
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "6.0"
+
+schemes:
+  Sidetrack:
+    build:
+      targets:
+        Sidetrack: all
+        SidetrackUITests: [test]
+    test:
+      gatherCoverageData: false
+      targets:
+        - SidetrackUITests

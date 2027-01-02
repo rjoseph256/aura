@@ -63,14 +63,14 @@ jobs:
           launchctl list 2>/dev/null | grep -i reportcrash || echo "ReportCrash not listed (reports may still be written)"
 
       - name: Build tests once
-        working-directory: AuraCore
+        working-directory: SidetrackCore
         run: swift build --build-tests
 
       # Each iteration is a fresh test PROCESS (the abort kills the process, so that is the
       # unit that matters); --skip-build keeps it to a few seconds.
       - name: Repro loop
         id: loop
-        working-directory: AuraCore
+        working-directory: SidetrackCore
         run: |
           set +e
           fails=0

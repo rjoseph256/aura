@@ -8,7 +8,7 @@ from pathlib import Path
 TSV = Path(__file__).with_name("gems.tsv")
 CACHE = Path(__file__).with_name("geocode_cache.json")
 FIELDS = ["slug", "name", "category", "tier", "why", "photo", "attribution", "lat", "lon", "query"]
-UA = "aura-gem-authoring/1.0 (https://linear.app/rohun; dev contact)"
+UA = "sidetrack-gem-authoring/1.0 (https://linear.app/rohun; dev contact)"
 
 def needs_geocode(row):
     return not (row.get("lat") or "").strip() or not (row.get("lon") or "").strip()
