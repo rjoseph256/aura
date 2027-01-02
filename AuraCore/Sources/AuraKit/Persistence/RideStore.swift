@@ -36,8 +36,10 @@ public final class RideStore {
         if let remoteChangeObserver { NotificationCenter.default.removeObserver(remoteChangeObserver) }
     }
 
-    public static func inMemory() throws -> RideStore {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+    /// Without an explicit `.none`, SwiftData mirrors even this store to iCloud when the app has the
+    /// entitlement, and a setup that fails can take the store away while it is being read.
+    public static func inMemory(cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .none) throws -> RideStore {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: cloudKitDatabase)
         return RideStore(container: try ModelContainer(for: RideRecord.self, SavedPlaceRecord.self,
                                                        SeenGemRecord.self,
                                                        configurations: config),

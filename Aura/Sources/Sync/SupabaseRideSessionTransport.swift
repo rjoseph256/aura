@@ -62,155 +62,166 @@ private nonisolated struct SnapshotRow: Decodable {
     }
 }
 
-/// Owns one ride's RealtimeChannelV2 and bridges its broadcast streams into TransportEvents,
-/// including a bounded-backoff reconnect loop. Teardown via cancel()/deinit finishes the
-/// stream and unsubscribes the channel.
+/// One subscription to a ride's live channel, connected until it is cancelled.
 ///
-/// **API verification status (supabase-swift pinned to majorVersion: 2):**
-/// - `client.realtimeV2.channel(_:options:)` — BEST-GUESS. Channel constructor shape and
-///   `isPrivate` option name must be confirmed against the SDK source on first build.
-/// - `channel.broadcastStream(event:)` returning `AsyncStream<[String: AnyJSON]>` — BEST-GUESS.
-///   Return element type may differ (e.g. a `RealtimeMessage` struct). CI app-build gates this.
-/// - `channel.subscribe()` — BEST-GUESS; may be named `join()` in some minor versions.
-/// - `AnyJSON` accessors `.stringValue`, `.doubleValue`, `.objectValue` — BEST-GUESS;
-///   confirmed present in supabase-swift v2 Helpers but exact API shape needs the resolved source.
-/// - Broadcast envelope shape — the field contract is now pinned by `LiveBroadcastDecoder`
-///   (AuraCore), unit-tested against the emitting SQL; it reads the body flat or nested under
-///   `"payload"`. DEVICE-VERIFY remaining: only which of those two shapes the SDK delivers.
+/// Every attempt opens a socket of its own and closes it at the end, whatever the outcome. Sharing
+/// the app client's socket does not work here: the SDK hands out one channel per topic, joins it
+/// again by itself after a drop, and a late answer to an old join closes the new one. With a socket
+/// of its own, an attempt leaves nothing behind for the next one to trip over.
+///
+/// The SDK also reconnects only once, 7 s after a drop. The loop here keeps trying instead, and says
+/// `.disconnected` meanwhile.
+///
+/// Broadcast envelope shape: the field contract is pinned by `LiveBroadcastDecoder` (AuraCore),
+/// unit-tested against the emitting SQL; it reads the body flat or nested under `"payload"`.
+/// DEVICE-VERIFY remaining: only which of those two shapes the SDK delivers.
 @MainActor
 private final class SupabaseRideLiveSubscription: RideLiveSubscription {
     let events: AsyncStream<TransportEvent>
     private let continuation: AsyncStream<TransportEvent>.Continuation
-    private var pump: Task<Void, Never>?
+    private let pump: Task<Void, Never>
 
     init(client: SupabaseClient, rideID: UUID) {
-        var cont: AsyncStream<TransportEvent>.Continuation!
-        events = AsyncStream { cont = $0 }
-        continuation = cont
-        let cont2 = continuation
-        pump = Task { [cont2] in
-            await SupabaseRideLiveSubscription.runPump(
-                client: client, rideID: rideID, continuation: cont2)
-        }
-    }
-
-    private static func runPump(
-        client: SupabaseClient,
-        rideID: UUID,
-        continuation cont2: AsyncStream<TransportEvent>.Continuation?
-    ) async {
-        // Lowercased via RideTopic: Postgres broadcasts to 'ride:' || uuid::text (lowercase)
-        // and Realtime topics are case-sensitive, so uuidString here received nothing.
-        let topic = RideTopic.name(rideID: rideID)
-        var delay: UInt64 = 1_000_000_000 // 1 s
-        let maxDelay: UInt64 = 30_000_000_000 // 30 s
-        let maxAttempts = 8
-        var attempt = 0
-
-        while attempt <= maxAttempts, !Task.isCancelled {
-            if attempt > 0 {
-                // Yield disconnected before each retry so the session can surface
-                // "live sharing unavailable" to the UI without waiting for reconnect.
-                cont2?.yield(.disconnected(nil))
-                delay = await backoffDelay(current: delay, max: maxDelay)
-                if Task.isCancelled { break }
-            }
-
-            await runChannelAttempt(client: client, topic: topic, continuation: cont2)
-
-            if Task.isCancelled { break }
-
-            // Channel streams drained normally — channel closed. Retry.
-            cont2?.yield(.disconnected(
-                LiveTransportError("channel closed; reconnecting (attempt \(attempt + 1))")))
-            attempt += 1
-            delay = 1_000_000_000 // reset backoff after a successful connect
-        }
-
-        // Exhausted retries or cancelled — emit a terminal disconnected and finish.
-        if !Task.isCancelled {
-            cont2?.yield(.disconnected(LiveTransportError("reconnect limit reached")))
-        }
-        cont2?.finish()
-    }
-
-    /// Sleeps for `current` nanoseconds then returns the next (doubled, capped) delay value.
-    private static func backoffDelay(current: UInt64, max maxDelay: UInt64) async -> UInt64 {
-        try? await Task.sleep(nanoseconds: current)
-        return min(current * 2, maxDelay)
-    }
-
-    /// Builds the private Realtime channel, subscribes, drains broadcast streams,
-    /// and returns when the channel closes or the Task is cancelled.
-    private static func runChannelAttempt(
-        client: SupabaseClient,
-        topic: String,
-        continuation cont2: AsyncStream<TransportEvent>.Continuation?
-    ) async {
-        // UNVERIFIED: channel options closure shape and isPrivate property name.
-        let channel = client.realtimeV2.channel(topic) { opts in
-            opts.isPrivate = true
-        }
-
-        // UNVERIFIED: broadcastStream(event:) return element type ([String: AnyJSON]).
-        let positions = channel.broadcastStream(event: "position")
-        let lefts = channel.broadcastStream(event: "member_left")
-        // Task 5/9: optimistic lifecycle broadcasts. No body decode — the event name
-        // alone is the signal (see RideLifecycleEvent / TransportEvent.rideStarted/.rideEnded).
-        let started = channel.broadcastStream(event: "ride_started")
-        let ended = channel.broadcastStream(event: "ride_ended")
-
-        let positionTask = Task {
-            for await message in positions {
-                guard !Task.isCancelled else { break }
-                if let payload = livePosition(from: message) {
-                    cont2?.yield(.position(payload))
-                }
-            }
-        }
-        let leftTask = Task {
-            for await message in lefts {
-                guard !Task.isCancelled else { break }
-                if let id = memberLeftUserID(from: message) {
-                    cont2?.yield(.memberLeft(id))
-                }
-            }
-        }
-        let startedTask = Task {
-            for await _ in started {
-                guard !Task.isCancelled else { break }
-                cont2?.yield(.rideStarted)
-            }
-        }
-        let endedTask = Task {
-            for await _ in ended {
-                guard !Task.isCancelled else { break }
-                cont2?.yield(.rideEnded)
-            }
-        }
-
-        // UNVERIFIED: subscribe() name and whether it throws.
-        await channel.subscribe()
-        cont2?.yield(.connected)
-
-        // Wait until all broadcast streams drain (channel closed/cancelled).
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await positionTask.value }
-            group.addTask { await leftTask.value }
-            group.addTask { await startedTask.value }
-            group.addTask { await endedTask.value }
-        }
+        let (events, continuation) = AsyncStream<TransportEvent>.makeStream()
+        self.events = events
+        self.continuation = continuation
+        pump = Task { await Self.stayConnected(client: client, rideID: rideID, events: continuation) }
     }
 
     func cancel() {
-        pump?.cancel()
-        pump = nil
+        pump.cancel()
         continuation.finish()
     }
 
     deinit {
-        pump?.cancel()
+        pump.cancel()
         continuation.finish()
+    }
+
+    private static func stayConnected(client: SupabaseClient, rideID: UUID,
+                                      events: AsyncStream<TransportEvent>.Continuation) async {
+        let firstDelay = Duration.seconds(1)
+        var delay = firstDelay
+        while !Task.isCancelled {
+            if await listenOnce(client: client, rideID: rideID, events: events) { delay = firstDelay }
+            guard !Task.isCancelled else { break }
+            events.yield(.disconnected(LiveTransportError("live channel lost; trying again")))
+            try? await Task.sleep(for: delay)
+            delay = min(delay * 2, .seconds(8))
+        }
+        events.finish()
+    }
+
+    /// Joins the channel and passes its events on until the connection is lost or the task is
+    /// cancelled. Returns whether the connection held for a while, so a server that accepts a join
+    /// and hangs up at once is not asked again every second.
+    private static func listenOnce(client: SupabaseClient, rideID: UUID,
+                                   events: AsyncStream<TransportEvent>.Continuation) async -> Bool {
+        let realtime = makeRealtimeClient(for: client)
+        // Lowercased via RideTopic: Postgres broadcasts to 'ride:' || uuid::text (lowercase)
+        // and Realtime topics are case-sensitive, so uuidString here received nothing.
+        let channel = realtime.channel(RideTopic.name(rideID: rideID)) { $0.isPrivate = true }
+        let readers = readers(of: channel, into: events)   // before joining, to miss nothing
+        let opening = Task { await realtime.connect() }
+        defer {
+            if realtime.status == .connected { realtime.disconnect() }
+            Task {
+                // A socket that is still opening is closed once it is open: closed earlier, the SDK
+                // loses track of it. Client and channel hold each other until the channel is removed.
+                await opening.value
+                realtime.disconnect()
+                await realtime.removeChannel(channel)
+            }
+        }
+        return await withTaskCancellationHandler {
+            await finished(opening, within: .seconds(15))
+            guard !Task.isCancelled, realtime.status == .connected else { return false }
+            // In a task of its own, so that leaving closes the socket and never cancels the SDK's
+            // wait for the server; see `connectionLost`.
+            do { try await Task { try await channel.subscribeWithError() }.value } catch { return false }
+            guard !Task.isCancelled else { return false }
+            events.yield(.connected)
+            let connectedAt = ContinuousClock.now
+
+            await withTaskGroup(of: Void.self) { group in
+                for read in readers { group.addTask { await read() } }
+                group.addTask { await connectionLost(realtime, channel) }
+                await group.next()
+                group.cancelAll()
+            }
+            return ContinuousClock.now - connectedAt > .seconds(10)
+        } onCancel: {
+            Task { if realtime.status == .connected { realtime.disconnect() } }
+        }
+    }
+
+    /// Returns when the connection is gone, up to a second late. The broadcast streams stay open
+    /// then. It asks instead of using the SDK's `statusChange` streams on purpose: in 2.50.0,
+    /// cancelling a task that waits in one while the SDK publishes a status can deadlock, and here
+    /// that would freeze the main thread in the middle of a ride.
+    private static func connectionLost(_ realtime: RealtimeClientV2, _ channel: RealtimeChannelV2) async {
+        while !Task.isCancelled, realtime.status == .connected, channel.status == .subscribed {
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    /// Waits for `task`, but no longer than `limit`, and not past cancellation. The task goes on.
+    private static func finished(_ task: Task<Void, Never>, within limit: Duration) async {
+        let (ended, end) = AsyncStream<Void>.makeStream()
+        let waiting = Task {
+            await task.value
+            end.finish()
+        }
+        let timer = Task {
+            try? await Task.sleep(for: limit)
+            end.finish()
+        }
+        for await _ in ended {}
+        waiting.cancel()
+        timer.cancel()
+    }
+
+    /// One loop per broadcast, each passing its events on until cancelled.
+    private static func readers(of channel: RealtimeChannelV2,
+                                into events: AsyncStream<TransportEvent>.Continuation)
+        -> [@Sendable () async -> Void] {
+        let positions = channel.broadcastStream(event: "position")
+        let lefts = channel.broadcastStream(event: "member_left")
+        // Optimistic lifecycle broadcasts: the event name alone is the signal.
+        let started = channel.broadcastStream(event: "ride_started")
+        let ended = channel.broadcastStream(event: "ride_ended")
+        return [
+            {
+                for await message in positions {
+                    if let payload = await livePosition(from: message) { events.yield(.position(payload)) }
+                }
+            },
+            {
+                for await message in lefts {
+                    if let id = await memberLeftUserID(from: message) { events.yield(.memberLeft(id)) }
+                }
+            },
+            { for await _ in started { events.yield(.rideStarted) } },
+            { for await _ in ended { events.yield(.rideEnded) } }
+        ]
+    }
+
+    private static func makeRealtimeClient(for client: SupabaseClient) -> RealtimeClientV2 {
+        RealtimeClientV2(
+            url: SupabaseClientProvider.url.appendingPathComponent("realtime/v1"),
+            options: RealtimeClientOptions(
+                headers: ["apikey": SupabaseClientProvider.key],
+                reconnectDelay: 3600,   // never by itself: `stayConnected` does it
+                // `listenOnce` connects. A join that finds the socket gone must fail, not wait out
+                // the hour above.
+                connectOnSubscribe: false,
+                maxRetryAttempts: 1,
+                // Asked again at every heartbeat, which is how a ride outlasts one token.
+                accessToken: {
+                    if let fresh = try? await client.auth.session.accessToken { return fresh }
+                    return client.auth.currentSession?.accessToken
+                },
+                handleAppLifecycle: false))
     }
 
     // The broadcast field contract and the flat-vs-nested-"payload" envelope handling live

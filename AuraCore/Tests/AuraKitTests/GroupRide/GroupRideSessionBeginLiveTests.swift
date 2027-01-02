@@ -19,8 +19,10 @@ struct GroupRideSessionBeginLiveTests {
               profile: .fastest, distanceMeters: 100, estimatedDurationSeconds: 60, elevationGainMeters: 0)
     }
 
-    private func settle() async {
-        for _ in 0..<5 { await Task.yield() }
+    /// A fixed number of yields was not always enough on a busy CI machine.
+    private func until(_ condition: () -> Bool) async {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while !condition(), ContinuousClock.now < deadline { await Task.yield() }
     }
 
     /// The roster fetch is a display-name lookup. Its failure must not take the live layer
@@ -37,7 +39,7 @@ struct GroupRideSessionBeginLiveTests {
         await session.beginLiveSession()
 
         transport.emit(.connected)
-        await settle()
+        await until { session.isLive }
         #expect(session.isLive == true)
     }
 }
